@@ -79,7 +79,7 @@ export function Badge({ children, tone = "soft" }: { children: ReactNode; tone?:
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
   const { t } = useT();
-  const tone = ({ completed: "ok", paid: "info", processing: "info", awaiting_payment: "warn", needs_review: "warn", failed: "err", refunded: "soft", expired: "soft", cancelled: "soft" } as const)[status];
+  const tone = ({ completed: "ok", paid: "info", processing: "info", awaiting_payment: "warn", needs_review: "warn", failed: "err", refund_pending: "warn", refunded: "soft", expired: "soft", cancelled: "soft" } as const)[status];
   return <Badge tone={tone}>{t(`st_${status}`)}</Badge>;
 }
 

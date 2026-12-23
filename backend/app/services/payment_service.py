@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.enums import (
+    CARD_METHODS,
     BalanceTxType,
     Direction,
     HotWalletTxKind,
@@ -24,6 +25,7 @@ from app.core.ids import ALPHABET, public_id
 from app.core.money import D, quantize, to_nano
 from app.core.timeutil import now_utc
 from app.models import HotWalletTransaction, Order, Payment, StarsTransaction, UnmatchedTonTx, User
+from app.providers.cards import checkout_url
 from app.providers.ton.chain import IncomingTx
 from app.services.balance_service import BalanceService
 from app.services.notification_service import NotificationService
@@ -73,7 +75,8 @@ class PaymentService:
         order: Order | None = None,
     ) -> Payment:
         amount, currency = quote.amount_for(method)
-        ttl = int(await self.settings.get("payments.invoice_ttl_minutes"))
+        card = method in CARD_METHODS
+        ttl = int(await self.settings.get("payments.card.ttl_minutes" if card else "payments.invoice_ttl_minutes"))
         payment = Payment(
             public_id=public_id("TP" if purpose == PaymentPurpose.TOPUP else "PM"),
             user_id=user.id,
@@ -84,7 +87,7 @@ class PaymentService:
             amount=amount,
             currency=currency,
             amount_usd=quote.price_usd,
-            rate_used=quote.ton_usd,
+            rate_used=quote.usd_uzs if card else quote.ton_usd,
             expires_at=now_utc() + timedelta(minutes=ttl) if method != PaymentMethod.BALANCE else None,
         )
         if method == PaymentMethod.TON:
@@ -119,6 +122,10 @@ class PaymentService:
                 "comment": payment.ton_comment,
                 "tonkeeper_link": f"https://app.tonkeeper.com/transfer/{address}?amount={nano}&text={payment.ton_comment}",
             }
+        elif payment.method in CARD_METHODS:
+            assert payment.order_id is not None
+            order = await self.orders.get(payment.order_id)
+            base.extra = {"pay_url": checkout_url(payment, order.access_token or "")}
         return base
 
     async def by_public_id(self, pid: str, user_id: int | None = None) -> Payment | None:

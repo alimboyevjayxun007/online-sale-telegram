@@ -13,6 +13,7 @@ from aiogram.types import (
     ReplyKeyboardMarkup,
     ReplyKeyboardRemove,
 )
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.runtime import Runtime, Services, resolve_recipient
@@ -36,15 +37,33 @@ from app.services.referral_service import ReferralService
 log = structlog.get_logger()
 router = Router(name="user")
 STATUS_ICON = {"awaiting_payment": "⏳", "paid": "💳", "processing": "⚙️", "completed": "✅", "failed": "❌",
-               "needs_review": "🔍", "refunded": "↩️", "expired": "⌛️", "cancelled": "🚫"}  # fmt: skip
+               "needs_review": "🔍", "refund_pending": "↩️", "refunded": "↩️", "expired": "⌛️", "cancelled": "🚫"}  # fmt: skip
 TOPUP_AMOUNTS = [5, 10, 25, 50, 100]
 
 
 # ======================= menu =======================
-async def menu_screen(ev: Message | CallbackQuery, user: User, lang: str, role: object, new: bool = False) -> None:
+async def site_menu(ev: Message | CallbackQuery, svc: Services, user: User, lang: str, role: object, new: bool) -> None:
+    """The bot does not sell: orders are placed on the website, here a buyer only follows them."""
+    site = get_settings().webapp_url
+    link = await svc.settings.get("sales.site_link_in_bot") and site.startswith("https://")
+    markup = kb(
+        btn(t(lang, "b_site"), url=site, style="success") if link else None,
+        btn(t(lang, "b_orders"), Menu(a="orders"), style="primary"),
+        [btn(t(lang, "b_settings"), Menu(a="settings")), btn(t(lang, "b_help"), Menu(a="help"))],
+        btn(t(lang, "b_admin"), Adm(sec="panel"), style="primary") if role else None,
+    )
+    await show(ev, t(lang, "welcome_site", name=user.first_name or ""), markup, new=new)
+
+
+async def menu_screen(
+    ev: Message | CallbackQuery, svc: Services, user: User, lang: str, role: object, new: bool = False
+) -> None:
+    if not await svc.settings.get("sales.telegram_enabled"):
+        await site_menu(ev, svc, user, lang, role, new)
+        return
     text = t(lang, "welcome", name=user.first_name or "", balance=usd(user.balance_usd))
     app_btn = (
-        btn(t(lang, "b_app"), web_app=webapp_url("/"), style="primary")
+        btn(t(lang, "b_app"), web_app=webapp_url("/app"), style="primary")
         if get_settings().webapp_url.startswith("https://")
         else None
     )
@@ -80,34 +99,49 @@ async def cmd_start(
 ) -> None:
     await state.clear()
     arg = (m.text or "").split(maxsplit=1)[1].strip() if m.text and " " in m.text else ""
+    if arg.startswith("o_") and await follow_order(m, svc, user, lang, arg[2:]):
+        return
     if created:
         await m.answer(t(lang, "choose_lang"), reply_markup=lang_keyboard())
         return
-    await menu_screen(m, user, lang, role, new=True)
+    await menu_screen(m, svc, user, lang, role, new=True)
     if arg in ("premium", "stars", "wallet", "orders", "ref"):
         await dispatch_menu(arg, m, state, user, lang, svc)
     elif arg.startswith("order_"):
         await order_view(m, svc, user, lang, arg[6:])
 
 
+async def follow_order(m: Message, svc: Services, user: User, lang: str, token: str) -> bool:
+    """Deep link from the website order page: send this order's news to this chat."""
+    order = await svc.session.scalar(select(Order).where(Order.access_token == token))
+    if order is None:
+        return False
+    if order.notify_chat_id not in (None, user.id):  # somebody already follows it: the link cannot be taken over
+        return False
+    order.notify_chat_id = user.id
+    await svc.session.flush()
+    await order_view(m, svc, user, lang, order.public_id)
+    return True
+
+
 @router.message(Command("cancel"))
 @router.message(F.text.in_({"✖️ Bekor qilish", "✖️ Отмена", "✖️ Cancel"}))
-async def cmd_cancel(m: Message, state: FSMContext, user: User, lang: str, role: object) -> None:
+async def cmd_cancel(m: Message, state: FSMContext, user: User, lang: str, role: object, svc: Services) -> None:
     await state.clear()
     tmp = await m.answer(t(lang, "cancelled"), reply_markup=ReplyKeyboardRemove())
     await tmp.delete()
-    await menu_screen(m, user, lang, role, new=True)
+    await menu_screen(m, svc, user, lang, role, new=True)
 
 
 @router.message(Command("app"))
 async def cmd_app(m: Message, lang: str) -> None:
     if get_settings().webapp_url.startswith("https://"):
         await m.answer(
-            t(lang, "b_app"), reply_markup=kb(btn(t(lang, "b_app"), web_app=webapp_url("/"), style="primary"))
+            t(lang, "b_app"), reply_markup=kb(btn(t(lang, "b_app"), web_app=webapp_url("/app"), style="primary"))
         )
 
 
-@router.message(Command("help"))
+@router.message(Command("help", "paysupport"))
 async def cmd_help(m: Message, svc: Services, lang: str) -> None:
     await help_screen(m, svc, lang)
 
@@ -146,6 +180,9 @@ async def dispatch_menu(
     action: str, ev: Message | CallbackQuery, state: FSMContext, user: User, lang: str, svc: Services
 ) -> None:
     await state.clear()
+    if action in ("premium", "stars", "wallet", "ref") and not await svc.settings.get("sales.telegram_enabled"):
+        await show(ev, t(lang, "sales_moved"), kb(btn(t(lang, "b_home"), Menu(a="home"))))
+        return
     if action == "premium":
         await state.update_data(flow={"product": "premium"})
         await screen_who(ev, state, user, lang)
@@ -172,7 +209,7 @@ async def on_menu(
     a = callback_data.a
     if a == "home" or a == "subcheck":
         await state.clear()
-        await menu_screen(cb, user, lang, role)
+        await menu_screen(cb, svc, user, lang, role)
     else:
         await dispatch_menu(a, cb, state, user, lang, svc)
 
@@ -187,7 +224,7 @@ async def on_set(cb: CallbackQuery, callback_data: Set, user: User, lang: str, r
             user.language = callback_data.v
             lang = callback_data.v
         await toast(cb)
-        await menu_screen(cb, user, lang, role)
+        await menu_screen(cb, svc, user, lang, role)
     elif callback_data.a == "mkt":
         user.marketing_opt_out = not user.marketing_opt_out
         await toast(cb)
@@ -777,11 +814,13 @@ async def order_view(ev: Message | CallbackQuery, svc: Services, user: User, lan
         status=t(lang, f"st_{o.status.value}"),
         what=order_what(lang, o),
         who=who_label(lang, o, user),
-        price=usd(o.price_usd),
+        price=uzs(o.price_amount or 0) if o.price_currency == "UZS" else usd(o.price_usd),
         date=dt(o.created_at),
     )
-    rows = [btn(t(lang, "b_repeat"), Ord(a="repeat", id=o.public_id), style="success")]
-    if o.status in (OrderStatus.FAILED, OrderStatus.NEEDS_REVIEW, OrderStatus.REFUNDED):
+    rows = []
+    if await svc.settings.get("sales.telegram_enabled"):
+        rows.append(btn(t(lang, "b_repeat"), Ord(a="repeat", id=o.public_id), style="success"))
+    if o.status in (OrderStatus.FAILED, OrderStatus.NEEDS_REVIEW, OrderStatus.REFUND_PENDING, OrderStatus.REFUNDED):
         support = await svc.settings.get("bot.support_username")
         if support:
             rows.append(btn(t(lang, "b_support"), url=f"https://t.me/{support}", style="primary"))
@@ -866,6 +905,6 @@ async def help_screen(ev: Message | CallbackQuery, svc: Services, lang: str) -> 
 
 
 @router.message(F.text & ~F.text.startswith("/"))
-async def fallback(m: Message, user: User, lang: str, role: object) -> None:
+async def fallback(m: Message, user: User, lang: str, role: object, svc: Services) -> None:
     await m.answer(t(lang, "use_menu"))
-    await menu_screen(m, user, lang, role, new=True)
+    await menu_screen(m, svc, user, lang, role, new=True)

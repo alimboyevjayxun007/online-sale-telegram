@@ -46,6 +46,16 @@ register(
             "ru": "{amount} ⭐ возвращено.",
             "en": "{amount} ⭐ refunded.",
         },
+        "refund_card": {
+            "uz": "{amount} so'm kartangizga qaytarildi (bank bir necha kun olishi mumkin).",
+            "ru": "{amount} сум возвращены на карту (банк может обрабатывать несколько дней).",
+            "en": "{amount} UZS returned to your card (the bank may take a few days).",
+        },
+        "refund_card_pending": {
+            "uz": "{amount} so'm kartangizga qaytariladi, operator buni hozir rasmiylashtiryapti.",
+            "ru": "{amount} сум будут возвращены на карту, оператор уже оформляет возврат.",
+            "en": "{amount} UZS will be returned to your card; an operator is processing it.",
+        },
         "order_review": {
             "uz": "🔍 Buyurtmangiz (<code>{oid}</code>) tekshirilmoqda, 30 daqiqa ichida javob beramiz.",
             "ru": "🔍 Ваш заказ (<code>{oid}</code>) проверяется, ответим в течение 30 минут.",

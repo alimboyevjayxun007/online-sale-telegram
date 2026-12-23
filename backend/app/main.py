@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.api.pay import router as pay_router
 from app.api.router import api_router
 from app.api.runtime import set_runtime
 from app.api.webhooks import router as webhook_router
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
 
     app.include_router(api_router)
     app.include_router(webhook_router)
+    app.include_router(pay_router)
     return app
 
 

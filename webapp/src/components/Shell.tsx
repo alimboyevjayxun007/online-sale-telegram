@@ -33,6 +33,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Buying inside Telegram can be switched off by the owner: then only order statuses are shown here. */
+export function ShopGate({ children }: { children: ReactNode }) {
+  const me = useMe();
+  const { t } = useT();
+  if (!me.data || me.data.shop_open) return <>{children}</>;
+  return (
+    <Card className="space-y-1" onClick={undefined}>
+      <div className="font-semibold" data-testid="shop-closed">{t("shop_closed")}</div>
+      <div className="text-sm text-hint">{t("shop_closed_sub")}</div>
+    </Card>
+  );
+}
+
 export function PageHeader({ title, right }: { title: string; right?: ReactNode }) {
   return (
     <header className="flex items-center justify-between px-1 pb-1 pt-1">

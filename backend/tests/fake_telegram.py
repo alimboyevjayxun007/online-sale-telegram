@@ -66,6 +66,9 @@ class FakeSession(BaseSession):
     def texts(self) -> list[str]:
         return [c.text for c in self.calls if type(c).__name__ in ("SendMessage", "EditMessageText")]  # type: ignore[attr-defined]
 
+    def sent_to(self) -> list[tuple[int, str]]:
+        return [(int(c.chat_id), c.text) for c in self.calls if type(c).__name__ in ("SendMessage", "EditMessageText")]  # type: ignore[attr-defined]
+
 
 def make_bot(token: str = "123456:TESTTOKENTESTTOKENTESTTOKENTESTTOKEN") -> tuple[Bot, FakeSession]:
     session = FakeSession()

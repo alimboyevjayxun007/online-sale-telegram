@@ -17,4 +17,4 @@ migrate:
 seed:               # DEVELOPMENT ONLY: fake rates, plan costs, placeholder wallet
 	cd backend && uv run python -m app.cli db seed-owner && uv run python -m app.cli db dev-seed
 e2e:                # needs api + worker (DEV_MOCK_PROVIDER=true) + web running; see webapp/e2e/*.mjs header
-	cd webapp && pnpm e2e:ton && pnpm e2e:admin
+	cd webapp && pnpm e2e:site && pnpm e2e:ton && pnpm e2e:admin

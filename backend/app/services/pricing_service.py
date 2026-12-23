@@ -1,9 +1,9 @@
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from app.core.enums import PaymentMethod
+from app.core.enums import CARD_METHODS, PaymentMethod
 from app.core.errors import PlanUnavailable, ValidationFailed
-from app.core.money import D, ceil_places, quantize, round_to, round_up
+from app.core.money import D, ceil_places, quantize, round_up
 from app.models import PremiumPlan, PromoCode
 from app.services.promo_service import PromoService
 from app.services.rate_service import RateService
@@ -22,6 +22,7 @@ class Quote:
     ton_usd: Decimal = Decimal(0)
     usd_uzs: Decimal = Decimal(0)
     reference_price_usd: Decimal | None = None
+    uzs_markup: Decimal = Decimal(0)
     extra: dict[str, object] = field(default_factory=dict)
 
     def amount_for(self, method: PaymentMethod) -> tuple[Decimal, str]:
@@ -29,7 +30,15 @@ class Quote:
             return self.price_ton, "TON"
         if method == PaymentMethod.STARS:
             return Decimal(self.price_xtr), "XTR"
+        if method in CARD_METHODS:
+            return Decimal(self.price_uzs), "UZS"
         return self.price_usd, "USD"
+
+
+def card_price(price_usd: Decimal, usd_uzs: Decimal, markup_percent: Decimal) -> int:
+    """So'm price for card payments, always rounded up so that rounding never eats the margin."""
+    raw = price_usd * usd_uzs * (1 + markup_percent / 100)
+    return int(round_up(raw, Decimal(1000 if raw >= 100_000 else 100)))
 
 
 class PricingService:
@@ -48,6 +57,11 @@ class PricingService:
             D(await s.get("pricing.star_usd_rate")),
         )
 
+    async def _uzs(self, q: Quote) -> Quote:
+        q.uzs_markup = D(await self.settings.get("pricing.uzs.markup_percent"))
+        q.price_uzs = card_price(q.price_usd, q.usd_uzs, q.uzs_markup)
+        return q
+
     def _finish(
         self, price: Decimal, cost: Decimal, min_price: Decimal, ton_usd: Decimal, usd_uzs: Decimal, xtr: int
     ) -> Quote:
@@ -55,7 +69,7 @@ class PricingService:
             price_usd=quantize(price),
             price_ton=ceil_places(price / ton_usd, 2),
             price_xtr=xtr,
-            price_uzs=round_to(price * usd_uzs, 1000),
+            price_uzs=0,  # set by _uzs()
             cost_usd=quantize(cost),
             min_price_usd=quantize(min_price),
             ton_usd=ton_usd,
@@ -85,7 +99,7 @@ class PricingService:
             raw = cost * (1 + plan.markup_percent / 100) + plan.fixed_markup_usd
         price = round_up(max(raw, min_price), step)
         xtr = plan.price_stars or int(ceil_places(price / star_rate, 0))
-        q = self._finish(price, cost, min_price, ton_usd, usd_uzs, xtr)
+        q = await self._uzs(self._finish(price, cost, min_price, ton_usd, usd_uzs, xtr))
         q.reference_price_usd = plan.reference_price_usd
         return self._apply_promo(q, promo, step)
 
@@ -102,7 +116,7 @@ class PricingService:
             cost = D(await self.settings.get("pricing.fallback_star_cost_usd")) * amount
         min_price = cost * (1 + margin / 100)
         price = round_up(max(cost * (1 + markup / 100), min_price), Decimal("0.01"))
-        q = self._finish(price, cost, min_price, ton_usd, usd_uzs, 0)
+        q = await self._uzs(self._finish(price, cost, min_price, ton_usd, usd_uzs, 0))
         return self._apply_promo(q, promo, Decimal("0.01"))
 
     async def quote_topup(self, amount_usd: Decimal) -> Quote:
@@ -114,7 +128,8 @@ class PricingService:
             raise ValidationFailed("topup out of range", min=str(lo), max=str(hi))
         ton_usd, usd_uzs, _, _, star_rate = await self._common()
         price = quantize(amount_usd)
-        return self._finish(price, price, price, ton_usd, usd_uzs, int(ceil_places(price / star_rate, 0)))
+        xtr = int(ceil_places(price / star_rate, 0))
+        return await self._uzs(self._finish(price, price, price, ton_usd, usd_uzs, xtr))
 
     def _apply_promo(self, q: Quote, promo: PromoCode | None, step: Decimal) -> Quote:
         if promo is None:
@@ -126,7 +141,7 @@ class PricingService:
         q.discount_usd = discount
         q.price_usd = quantize(new_price)
         q.price_ton = ceil_places(q.price_usd / q.ton_usd, 2)
-        q.price_uzs = round_to(q.price_usd * q.usd_uzs, 1000)
+        q.price_uzs = card_price(q.price_usd, q.usd_uzs, q.uzs_markup)
         if q.price_xtr and q.discount_usd:
             ratio = q.price_usd / (q.price_usd + q.discount_usd)
             q.price_xtr = max(1, int(q.price_xtr * ratio))

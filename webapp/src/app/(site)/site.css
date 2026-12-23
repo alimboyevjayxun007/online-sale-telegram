@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@import "@fontsource-variable/onest";
+
+/* Website palette: cool paper, ink, and one pomegranate accent reserved for the action that takes money. */
+:root {
+  --paper: #e9eef4; --sheet: #ffffff; --ink: #14233a; --muted: #55657c; --rule: #cbd5e1;
+  --accent: #b3173b; --accent-ink: #ffffff; --ok: #14704a; --warn: #8a5300; --bad: #b3173b; --field: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0f1826; --sheet: #1a2638; --ink: #e8eef7; --muted: #a0b0c6; --rule: #33435a;
+    --accent: #e0416a; --accent-ink: #14060b; --ok: #58c596; --warn: #e6b05c; --bad: #ff7f9b; --field: #131e2e;
+  }
+}
+@theme inline {
+  --color-paper: var(--paper); --color-sheet: var(--sheet); --color-ink: var(--ink); --color-muted: var(--muted);
+  --color-rule: var(--rule); --color-accent: var(--accent); --color-accent-ink: var(--accent-ink);
+  --color-ok: var(--ok); --color-warn: var(--warn); --color-bad: var(--bad); --color-field: var(--field);
+}
+html { background: var(--paper); color: var(--ink); scroll-padding-top: 1rem; }
+body { font-family: "Onest Variable", system-ui, sans-serif; font-size: 16px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+/* the receipt: a sheet with a torn lower edge */
+.receipt { background: var(--sheet); --t: 10px; padding-bottom: calc(var(--t) + 1.25rem); clip-path: inset(0 0 1.5px);
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--t)) 100% repeat-x;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--t)) 100% repeat-x; }
+.dash { border-top: 2px dashed var(--rule); }
+.prose-doc h2 { font-weight: 650; font-size: 1.125rem; margin: 1.75rem 0 .5rem; }
+.prose-doc p, .prose-doc li { max-width: 68ch; }
+.prose-doc p + p { margin-top: .6rem; }
+.prose-doc ul { list-style: disc; padding-left: 1.25rem; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

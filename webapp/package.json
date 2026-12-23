@@ -8,9 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "e2e:ton": "node e2e/ton_flow.mjs",
-    "e2e:admin": "node e2e/admin_flow.mjs"
+    "e2e:admin": "node e2e/admin_flow.mjs",
+    "e2e:site": "node e2e/site_flow.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/onest": "^5.3.2",
     "@tanstack/react-query": "^5.104.0",
     "@ton/core": "^0.63.1",
     "@tonconnect/ui-react": "^3.0.2",

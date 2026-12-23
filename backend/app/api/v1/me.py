@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.money import quantize
 from app.core.redis import get_redis
 from app.services.rate_service import RateService
+from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
 
 router = APIRouter(tags=["me"])
@@ -35,6 +36,7 @@ async def get_me(user: CurrentUser, session: Session) -> dict[str, object]:
         "balance_usd": money(user.balance_usd),
         "balance_uzs": int(user.balance_usd * usd_uzs),
         "balance_ton": money(user.balance_usd / ton_usd if ton_usd else Decimal(0)),
+        "shop_open": bool(await SettingsService(session).get("sales.telegram_enabled")),
         "is_admin": role is not None,
         "role": role.value if role else None,
         "ref_link": f"https://t.me/{s.bot_username}?start=ref_{user.id}" if s.bot_username else None,

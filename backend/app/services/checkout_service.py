@@ -5,7 +5,9 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.enums import (
+    CARD_METHODS,
     BalanceTxType,
     OrderStatus,
     PaymentMethod,
@@ -49,6 +51,7 @@ class CreateOrderRequest:
     recipient_name: str | None = None
     promo_code: str | None = None
     idempotency_key: str | None = None
+    access_token: str | None = None
 
 
 @dataclass
@@ -78,6 +81,16 @@ class CheckoutService:
             raise MethodDisabled("stars cannot buy stars")
         if not await self.settings.get(f"payments.{method.value}.enabled"):
             raise MethodDisabled(method.value)
+        await self._check_channel(method)
+
+    async def _check_channel(self, method: PaymentMethod) -> None:
+        if method in CARD_METHODS:
+            s = get_settings()
+            if not (s.click_ready if method == PaymentMethod.CLICK else s.payme_ready):
+                raise MethodDisabled(method.value)
+            await self.pricing.rates.require_usd_uzs()  # never charge a card at a stale rate
+        elif not await self.settings.get("sales.telegram_enabled"):
+            raise MethodDisabled("sales inside Telegram are switched off")
 
     async def create_order(self, user: User, req: CreateOrderRequest) -> CheckoutResult:
         if req.idempotency_key:
@@ -149,6 +162,7 @@ class CheckoutService:
             price_amount=amount,
             price_currency=currency,
             idempotency_key=req.idempotency_key,
+            access_token=req.access_token,
             meta={"ton_usd": str(quote.ton_usd), "usd_uzs": str(quote.usd_uzs)},
         )
         self.session.add(order)
@@ -164,8 +178,9 @@ class CheckoutService:
         return CheckoutResult(order, payment, await self.payments.instructions(payment), quote)
 
     async def create_topup(self, user: User, amount_usd: Decimal, method: PaymentMethod) -> CheckoutResult:
-        if method == PaymentMethod.BALANCE:
-            raise MethodDisabled("balance")
+        if method == PaymentMethod.BALANCE or method in CARD_METHODS:
+            raise MethodDisabled(method.value)
+        await self._check_channel(method)
         if method == PaymentMethod.STARS and not await self.settings.get("payments.topup.stars.enabled"):
             raise MethodDisabled("stars")
         if not await self.settings.get(f"payments.{method.value}.enabled"):

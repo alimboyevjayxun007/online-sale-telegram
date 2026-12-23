@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.enums import OrderStatus as S
@@ -10,11 +10,12 @@ from app.models import Order, OrderEvent
 
 ALLOWED_TRANSITIONS: dict[S, set[S]] = {
     S.AWAITING_PAYMENT: {S.PAID, S.EXPIRED, S.CANCELLED},
-    S.PAID: {S.PROCESSING, S.REFUNDED},
+    S.PAID: {S.PROCESSING, S.REFUNDED, S.REFUND_PENDING},
     S.PROCESSING: {S.COMPLETED, S.PAID, S.FAILED, S.NEEDS_REVIEW},
-    S.NEEDS_REVIEW: {S.COMPLETED, S.PAID, S.REFUNDED, S.FAILED},
-    S.FAILED: {S.PAID, S.REFUNDED, S.COMPLETED},
+    S.NEEDS_REVIEW: {S.COMPLETED, S.PAID, S.REFUNDED, S.REFUND_PENDING, S.FAILED},
+    S.FAILED: {S.PAID, S.REFUNDED, S.REFUND_PENDING, S.COMPLETED},
     S.COMPLETED: set(),
+    S.REFUND_PENDING: {S.REFUNDED},
     S.REFUNDED: set(),
     S.EXPIRED: set(),
     S.CANCELLED: set(),
@@ -34,7 +35,7 @@ class OrderService:
     async def by_public_id(self, public_id: str, user_id: int | None = None) -> Order:
         stmt = select(Order).where(Order.public_id == public_id.upper())
         if user_id is not None:
-            stmt = stmt.where(Order.user_id == user_id)
+            stmt = stmt.where(or_(Order.user_id == user_id, Order.notify_chat_id == user_id))
         order = await self.session.scalar(stmt)
         if order is None:
             raise NotFound("order")
@@ -71,7 +72,7 @@ class OrderService:
     async def list_for_user(
         self, user_id: int, status: list[S] | None = None, limit: int = 20, offset: int = 0
     ) -> list[Order]:
-        stmt = select(Order).where(Order.user_id == user_id)
+        stmt = select(Order).where(or_(Order.user_id == user_id, Order.notify_chat_id == user_id))
         if status:
             stmt = stmt.where(Order.status.in_(status))
         stmt = stmt.order_by(Order.id.desc()).limit(limit).offset(offset)

@@ -83,7 +83,7 @@ async def test_buy_premium_with_balance_end_to_end(world, session):
     await u.press(soon.callback_data)
     assert world.tg.of("AnswerCallbackQuery")[-1].show_alert is True  # 1-month is not purchasable
     await u.press_button(world.tg, "12 oy")
-    assert "31.50 $" in world.tg.last_text() and "403 000" in world.tg.last_text()
+    assert "31.50 $" in world.tg.last_text() and "416 000" in world.tg.last_text()
     pay_btn = [b for b in world.tg.buttons() if "Balansdan" in b.text]
     assert pay_btn and pay_btn[0].text.endswith("31.50 $")
     await u.press(pay_btn[0].callback_data)

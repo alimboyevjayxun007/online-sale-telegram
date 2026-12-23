@@ -14,6 +14,20 @@ register(
             "ru": "Здравствуйте, {name}! 👋\n\n<b>Soft-tg-Market</b> — 💎 Telegram Premium и ⭐ Stars по лучшей цене.\n\n⚡️ Активация за 1–3 минуты\n🔒 Через официальную систему Telegram\n💳 Оплата TON, Stars или с баланса\n\n💼 Ваш баланс: <b>{balance}</b>",
             "en": "Hello, {name}! 👋\n\n<b>Soft-tg-Market</b> — 💎 Telegram Premium and ⭐ Stars at the lowest price.\n\n⚡️ Activated in 1–3 minutes\n🔒 Via Telegram's official system\n💳 Pay with TON, Stars or balance\n\n💼 Your balance: <b>{balance}</b>",
         },
+        "b_site": {"uz": "🌐 Saytga o'tish", "ru": "🌐 Перейти на сайт", "en": "🌐 Open the website"},
+        "welcome_site": {
+            "uz": "👋 Salom, {name}!\n\nBu bot saytda bergan buyurtmangiz holatini ko'rsatadi va u bajarilganda xabar "
+            "beradi. Buyurtmani shu yerga ulash uchun saytdagi buyurtma sahifasida «Telegram'da kuzatish» ni bosing.",
+            "ru": "👋 Здравствуйте, {name}!\n\nЭтот бот показывает статус вашего заказа на сайте и сообщает о его "
+            "выполнении. Чтобы подключить заказ, нажмите «Следить в Telegram» на странице заказа.",
+            "en": "👋 Hi, {name}!\n\nThis bot shows the status of your website order and tells you when it is done. To "
+            "connect an order, tap “Follow in Telegram” on the order page.",
+        },
+        "sales_moved": {
+            "uz": "Bu bo'lim botda yopilgan. Bu yerda faqat buyurtmalaringiz holatini ko'rasiz.",
+            "ru": "Этот раздел в боте закрыт. Здесь можно только следить за заказами.",
+            "en": "This section is closed in the bot. Here you can only follow your orders.",
+        },
         "b_app": {"uz": "🚀 Ilovani ochish", "ru": "🚀 Открыть приложение", "en": "🚀 Open app"},
         "b_premium": {"uz": "💎 Premium sotib olish", "ru": "💎 Купить Premium", "en": "💎 Buy Premium"},
         "b_stars": {"uz": "⭐ Stars sotib olish", "ru": "⭐ Купить Stars", "en": "⭐ Buy Stars"},
@@ -263,6 +277,11 @@ register(
         "st_completed": {"uz": "✅ bajarildi", "ru": "✅ выполнен", "en": "✅ completed"},
         "st_failed": {"uz": "❌ xato", "ru": "❌ ошибка", "en": "❌ failed"},
         "st_needs_review": {"uz": "🔍 tekshirilmoqda", "ru": "🔍 проверяется", "en": "🔍 under review"},
+        "st_refund_pending": {
+            "uz": "↩️ pul qaytarilmoqda",
+            "ru": "↩️ возврат оформляется",
+            "en": "↩️ refund in progress",
+        },
         "st_refunded": {"uz": "↩️ qaytarildi", "ru": "↩️ возвращён", "en": "↩️ refunded"},
         "st_expired": {"uz": "⌛️ muddati o'tdi", "ru": "⌛️ истёк", "en": "⌛️ expired"},
         "st_cancelled": {"uz": "🚫 bekor qilindi", "ru": "🚫 отменён", "en": "🚫 cancelled"},

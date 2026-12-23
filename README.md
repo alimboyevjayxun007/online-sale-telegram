@@ -1,10 +1,11 @@
-# Soft-tg-Market — Telegram Premium & Stars bot
+# Soft-tg-Market — Telegram Premium & Stars
 
-Foydalanuvchilar **Telegram Premium** (3/6/12 oy) va **⭐ Stars**'ni eng arzon narxda TON, Stars yoki ichki balans bilan sotib oladi.
-Egasi (owner) butun biznesni botning o'zidan (BotFather uslubida) **va** Mini App'dan boshqaradi.
+**Veb-sayt:** xaridor username yozib, **Telegram Premium** (3/6/12 oy) yoki **⭐ Stars** uchun Click/Payme orqali so'mda to'laydi.
+**Bot:** buyurtma holatini ko'rsatadi va tayyor bo'lganda xabar beradi. Egasi biznesni bot va Mini App'dan boshqaradi.
+Telegram ichida TON/Stars/balans bilan sotish kodi saqlangan, lekin standart holatda **o'chiq** (sababi: `ISH_REJASI.md` §24).
 
 - **Backend:** Python 3.13 · FastAPI · aiogram 3 · SQLAlchemy 2 (async) · PostgreSQL · Redis
-- **Mini App:** Next.js 16 · React 19 · Tailwind 4 · TON Connect · Recharts
+- **Sayt va Mini App:** Next.js 16 · React 19 · Tailwind 4 · TON Connect · Recharts
 - **Deploy:** Docker'siz — systemd + Nginx (`deploy/`)
 - To'liq reja, arxitektura va diagrammalar: [`ISH_REJASI.md`](ISH_REJASI.md)
 
@@ -24,14 +25,14 @@ make migrate && make seed                  # jadval + demo kurslar/narxlar (faqa
 make dev-api      # http://localhost:8000  (/api/docs)
 make dev-worker   # TON kuzatuvchi, yetkazish, xabarlar, statistika ...  (DEV_MOCK_PROVIDER=true bo'lsa Fragment o'rniga mock)
 make dev-bot      # botni long-polling bilan ishga tushiradi (domen kerak emas)
-make dev-web      # http://localhost:3000  (Mini App)
+make dev-web      # http://localhost:3000  (sayt; Mini App: /app)
 ```
 
 Mini App'ni Telegram'siz brauzerda ochish uchun: `uv run python -m app.cli dev-mock` chiqargan satrni brauzer konsolida
 `localStorage.setItem("devInitData", "<satr>")` bilan saqlang (faqat `NODE_ENV!=production`).
 
 ```bash
-make test    # 76 ta backend test (haqiqiy PostgreSQL + Redis kerak: premium_test bazasi)
+make test    # 125 ta backend test (haqiqiy PostgreSQL + Redis kerak: premium_test bazasi)
 make lint    # ruff + mypy + eslint + tsc
 make e2e     # brauzer E2E (Playwright), api+worker+web ishlab turganda
 ```
@@ -42,9 +43,10 @@ make e2e     # brauzer E2E (Playwright), api+worker+web ishlab turganda
 3. `/etc/premium/backend.env` ni to'ldiring — `BOT_TOKEN`ni **faqat serverda** kiriting (maxfiy kalitlar avtomatik yaratiladi).
 4. `sudo -u premium deploy/scripts/deploy.sh` — migratsiya, webhook, build, restart (joriy branch; boshqasi: `BRANCH=...`).
 5. `python -m app.cli wallet generate` — hot wallet **serverda** yaratiladi; 24 so'zni qog'ozga yozing.
-6. BotFather: Mini App URL = `https://<domen>/`, Menu Button avtomatik o'rnatiladi.
+6. BotFather: Mini App URL = `https://<domen>/app`, Menu Button avtomatik o'rnatiladi.
+7. Karta to'lovi: Click/Payme kalitlari va webhook manzillari — `ISH_REJASI.md` §24.4.
 
-Batafsil: `ISH_REJASI.md` §16 va §22.
+Batafsil: `ISH_REJASI.md` §16, §22 va §24.
 
 ## Muhim xavfsizlik qoidalari
 

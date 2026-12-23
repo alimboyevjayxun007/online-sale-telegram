@@ -26,9 +26,13 @@ def pg_enum(cls: type[Enum]) -> sa.Enum:
 NOW = text("now()")
 
 
+guest_id_seq = sa.Sequence("guest_user_id_seq", metadata=Base.metadata)
+
+
 class User(Base):
     __tablename__ = "users"
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)  # website guests: negative
+    web_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)  # sha256 of the guest cookie
     username: Mapped[str | None] = mapped_column(String(32))
     first_name: Mapped[str | None] = mapped_column(String(128))
     last_name: Mapped[str | None] = mapped_column(String(128))
@@ -122,6 +126,8 @@ class Order(Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     error_message: Mapped[str | None] = mapped_column(String(500))
     bot_message_id: Mapped[int | None] = mapped_column(BigInteger)
+    access_token: Mapped[str | None] = mapped_column(String(64), unique=True)  # secret link of a website order
+    notify_chat_id: Mapped[int | None] = mapped_column(BigInteger)  # Telegram chat following a website order
     meta: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(TS, server_default=NOW)
     paid_at: Mapped[datetime | None] = mapped_column(TS)
@@ -191,6 +197,29 @@ class Payment(Base):
         ),
         Index("ix_payments_user_created", "user_id", sa.text("created_at DESC")),
         Index("ix_payments_confirmed_at", "confirmed_at"),
+    )
+
+
+class CardTransaction(Base):
+    """One Click/Payme transaction. States follow Payme: 1 created, 2 paid, -1 cancelled, -2 refunded."""
+
+    __tablename__ = "card_transactions"
+    id: Mapped[int] = mapped_column(BigInteger, sa.Identity(), primary_key=True)
+    provider: Mapped[e.PaymentMethod] = mapped_column(pg_enum(e.PaymentMethod))
+    ext_id: Mapped[str] = mapped_column(String(64))  # Payme transaction id / click_trans_id
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payments.id"))
+    amount_tiyin: Mapped[int] = mapped_column(BigInteger)
+    state: Mapped[int] = mapped_column(sa.SmallInteger)
+    reason: Mapped[int | None] = mapped_column(Integer)
+    ext_time: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")  # provider's own time, ms
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=NOW)
+    performed_at: Mapped[datetime | None] = mapped_column(TS)
+    cancelled_at: Mapped[datetime | None] = mapped_column(TS)
+    raw: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    __table_args__ = (
+        sa.UniqueConstraint("provider", "ext_id", name="uq_card_tx_ext"),
+        Index("ix_card_tx_payment", "payment_id"),
+        Index("ix_card_tx_time", "provider", "ext_time"),
     )
 
 

@@ -24,6 +24,7 @@ SCHEDULES = [
     Schedule("ton_watcher", jobs.ton_watcher, 5),
     Schedule("fulfillment", jobs.fulfillment, 2),
     Schedule("fulfillment_recovery", jobs.fulfillment_recovery, 60),
+    Schedule("card_refunds", jobs.card_refunds, 60),
     Schedule("expirer", jobs.expirer, 60),
     Schedule("rates", jobs.rates, 60),
     Schedule("provider_prices", jobs.provider_prices, 600),

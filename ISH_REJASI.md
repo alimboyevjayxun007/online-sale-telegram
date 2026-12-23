@@ -4046,7 +4046,7 @@ shuni tanlashingiz mumkin.
 | 7 | **A** — ustamalar: Premium 8%, Stars 7%, referal 2%, min foyda 2% | Standart seed qiymatlari |
 | 8 | **A** — majburiy obuna **kerak**, kanal keyin beriladi | Funksiya yoziladi, kanal admin paneldan qo'shiladi; kanal qo'shilmaguncha tekshiruv o'tkazib yuboriladi |
 | 9 | Bot nomi: **Soft-tg-Market** | Brend nomi hamma matnda; username @BotFather'dagi bilan bir xil bo'ladi |
-| 10 | **C** — UZS karta to'lovlari kerak emas | 20-bo'limdan chiqarildi |
+| 10 | ~~**C** — UZS karta to'lovlari kerak emas~~ → keyin **"Veb-sayt va karta"** tanlandi | 24-bo'lim: sotuv saytda, Click va Payme |
 | 11 | **A** — balansni pulga yechib bo'lmaydi | Faqat xarid uchun |
 | 12 | Server hozir yo'q | 16-bosqich (deploy) oxirida; hozircha lokal ishlab chiqish |
 | 13 | User panel ham to'liq bo'lsin | Rejada bor (U1–U20, Mini App `/`, `/premium`…); `user` roli qo'shilgan |
@@ -4073,7 +4073,7 @@ shuni tanlashingiz mumkin.
 | 11 Analitika | ✅ | Qo'lda hisoblangan qiymatlar, Toshkent vaqt chegaralari (23:59/00:01), davrlar |
 | 12–13 Mini App (user + admin) | ✅ | `next build`, ESLint, `tsc`, **haqiqiy brauzerda** (Playwright) light/dark |
 | 14 Broadcast/obuna/bildirishnoma | ✅ | Bloklanganlar, flood-wait, segmentlar, pauza/bekor |
-| 15 Xavfsizlik/test | ✅ | 106 backend test + 2 brauzer E2E skript |
+| 15 Xavfsizlik/test | ✅ | 125 backend test + 3 brauzer E2E skript |
 | 16 Deploy (Dockersiz) | ✅* | `nginx -t` + haqiqiy nginx orqali TLS/proksi/kesh; backup→`age`→restore haqiqiy bazada; `bash -n`, `systemd-analyze verify` |
 | 17 Ishga tushirish | ⏳ | Sizning serveringiz va tokeningiz kerak (quyida) |
 
@@ -4121,3 +4121,63 @@ shuni tanlashingiz mumkin.
 3. Admin panel → ⚙️ Sozlamalar: **Support username**, **Log chat ID**, 🔐 **Fragment cookie** (owner).
 4. 🏷 Narxlar: ustamalarni tekshiring; 🩺 Tizim holati hammasi ✅ bo'lsin.
 5. Eng kichik real buyurtmalar bilan sinash (50 ⭐, so'ng 3 oy), hot wallet'ga 30+ TON rezerv.
+
+## 24. 🌐 Veb-sayt va karta to'lovi (yangi sotuv modeli)
+
+**Sabab:** Telegram bot va Mini App ichida raqamli mahsulotni faqat Stars bilan sotishga ruxsat beradi
+([Bot Developer ToS §6.2](https://telegram.org/tos/bot-developers)). Shuning uchun sotuv saytga ko'chdi, bot esa faqat
+buyurtma holati va xabarlar uchun.
+
+### 24.1 Kim qayerda
+
+| Manzil | Nima | Kirish |
+|--------|------|--------|
+| `/` | Sayt: forma + chek, Click/Payme | Ro'yxatdan o'tishsiz (bitta texnik cookie = bitta mehmon) |
+| `/order/<maxfiy-token>` | Buyurtma holati, o'zi yangilanadi | Havolaning o'zi kalit |
+| `/my`, `/oferta`, `/privacy`, `/contacts` | Buyurtmalarim, hujjatlar, sotuvchi ma'lumoti | Ochiq |
+| `/app`, `/admin` | Mini App va admin panel | Telegram ichida |
+| Bot | «Telegram'da kuzatish» havolasi orqali buyurtmaga ulanadi, tayyor bo'lganda xabar beradi | — |
+
+`sales.telegram_enabled` (standart: **o'chiq**) eski TON/Stars/balans sotuvini qayta yoqadi. `sales.site_link_in_bot`
+(standart: **o'chiq**) botda sayt havolasini ko'rsatadi: ToS buni aniq taqiqlamaydi ham, ruxsat ham bermaydi.
+
+### 24.2 To'lov oqimi
+
+```mermaid
+sequenceDiagram
+    participant X as Xaridor
+    participant S as Sayt/API
+    participant P as Click yoki Payme
+    participant W as Worker
+    X->>S: username, tarif, usul
+    S->>S: Oluvchini va kursni tekshirish, narxni hisoblash
+    S-->>X: to'lov sahifasi havolasi
+    X->>P: karta bilan to'lov
+    P->>S: Prepare / CreateTransaction (summa va buyurtma tekshiriladi)
+    P->>S: Complete / PerformTransaction
+    S->>W: buyurtma navbatga
+    W->>W: Fragment orqali yetkazish
+    W-->>X: sahifa va bot: "Yetkazildi"
+```
+
+### 24.3 Pul qoidalari
+
+- So'm narxi = USD narx × Markaziy bank kursi × (1 + `pricing.uzs.markup_percent`, standart 3%), yuqoriga yaxlitlanadi. Kurs 48 soatdan eski bo'lsa, sotuv to'xtaydi.
+- Click: karta puli yechilgandan keyin `Complete` ga xato qaytarilmaydi (rasmiy talab). Buyurtma yopilgan bo'lsa, pul qabul qilinadi va worker uni qaytaradi.
+- Yetkazib bo'lmasa: Click — API orqali avtomatik qaytarish. Payme'da bunday API yo'q: buyurtma `refund_pending` bo'ladi, admin Payme kabinetida bekor qiladi, Payme `CancelTransaction` yuboradi va holat o'zi yangilanadi.
+- Click qaytarishi faqat shu oydagi to'lovlar uchun (o'tgan oyniki — faqat oyning 1-kuni). Rad etilsa ham `refund_pending`.
+- Yetkazilgan yoki natijasi noaniq buyurtma uchun Payme'ning bekor qilishi rad etiladi (-31007).
+
+### 24.4 Ulash tartibi
+
+1. YTT yoki MChJ, hisob raqam. Admin panel → Sozlamalar → "Sayt: sotuvchi ma'lumotlari" ni to'ldiring (Click/Payme ko'rib chiqadi). Oferta matnini yuristga ko'rsating.
+2. **Click** kabineti: Prepare URL `https://<domen>/api/pay/click/prepare`, Complete URL `https://<domen>/api/pay/click/complete`. `.env`: `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_MERCHANT_USER_ID`, `CLICK_SECRET_KEY`.
+3. **Payme** kabineti: Endpoint `https://<domen>/api/pay/payme`, account maydoni nomi **`order_id`**. `.env`: `PAYME_MERCHANT_ID`, `PAYME_KEY`. Avval `PAYME_TEST=true` va TEST_KEY bilan `test.paycom.uz` da ikkala ssenariyni o'ting, keyin `false` va asosiy kalit.
+4. Fiskal chek: MXIK va qadoq kodini buxgalter bilan aniqlab, Sozlamalarga kiriting (Payme uchun; Click'da fiskalizatsiya uning kabinetida sozlanadi).
+5. 50 ⭐ bilan haqiqiy sinov, keyin ochish.
+
+### 24.5 Tasdiqlanmagan
+
+- Click va Payme bilan **haqiqiy** so'rov almashilmagan: protokol rasmiy hujjat bo'yicha yozilgan, 125 testning 19 tasi shu haqida. Payme sandbox va Click testi kalit talab qiladi.
+- Telegram karta orqali Premium/Stars sotuvchi [litsenziyali sotuvchilarni](https://telegram.org/tos/third-party-payments) nomma-nom ko'rsatadi, bizda bunday litsenziya yo'q. Saytga o'tish bot bloklanishi xavfini kamaytiradi, lekin bu xavfni yo'qotmaydi.
+- Karta komissiyasi va soliq stavkasi noma'lum: 3% ustama taxmin, shartnomadan keyin aniqlang.

@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -188,6 +188,8 @@ class AdminService:
             raise ValidationFailed("code must be 3-32 letters/digits")
         if value <= 0 or (type_ == PromoType.PERCENT and value > 90):
             raise ValidationFailed("value")
+        if await self.session.scalar(select(PromoCode.id).where(func.upper(PromoCode.code) == code)):
+            raise ValidationFailed("this code already exists")
         promo = PromoCode(code=code, type=type_, value=value, applies_to=kw.pop("applies_to", ProductScope.ALL), **kw)
         self.session.add(promo)
         await self.session.flush()

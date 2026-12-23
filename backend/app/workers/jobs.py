@@ -17,6 +17,7 @@ from app.providers.fulfillment.fragment import FragmentDirectProvider
 from app.services.admin_service import AdminService
 from app.services.analytics_service import AnalyticsService, resolve_period
 from app.services.broadcast_service import BroadcastService
+from app.services.card_service import refund_orphans
 from app.services.report_service import format_stats
 
 log = structlog.get_logger()
@@ -58,6 +59,12 @@ async def fulfillment_recovery(rt: Runtime) -> None:
             log.warning("recovered_stuck_orders", count=n)
 
 
+async def card_refunds(rt: Runtime) -> None:
+    async with session_maker()() as s:
+        await refund_orphans(s, Services(s, rt).checkout.payments)
+        await s.commit()
+
+
 async def expirer(rt: Runtime) -> None:
     async with session_maker()() as s:
         await Services(s, rt).checkout.payments.expire_stale()
@@ -69,6 +76,11 @@ async def rates(rt: Runtime) -> None:
         if not await _lock(s, "rates"):
             return
         svc = Services(s, rt)
+        if rt.mock is not None:  # development: fixed rates that match the mock provider's costs
+            await svc.rates.set_rate("TON_USD", Decimal(3), "dev")
+            await svc.rates.set_rate("USD_UZS", Decimal(12800), "dev")
+            await s.commit()
+            return
         pairs = ["TON_USD"]
         redis = get_redis()
         if not await redis.get("rate:USD_UZS"):
@@ -79,9 +91,12 @@ async def rates(rt: Runtime) -> None:
         await s.commit()
         try:
             await svc.rates.ton_usd()
+            await svc.rates.require_usd_uzs()
         except RateUnavailable:
             if await redis.set("alert:rate", "1", ex=3600, nx=True):
-                await svc.notifier.alert("GRAM/TON kursi olinmayapti: narxlar ko'rsatilmaydi, sotuv to'xtadi.", "crit")
+                await svc.notifier.alert(
+                    "GRAM yoki dollar kursi olinmayapti: narxlar ko'rsatilmaydi, sotuv to'xtadi.", "crit"
+                )
 
 
 async def provider_prices(rt: Runtime) -> None:

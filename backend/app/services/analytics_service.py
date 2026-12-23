@@ -157,7 +157,7 @@ class AnalyticsService:
             "paying_users": paying or 0,
             "orders_created": sum(created_rows.values()),
             "orders_completed": n_done,
-            "orders_failed": created_rows.get(OrderStatus.FAILED, 0) + created_rows.get(OrderStatus.NEEDS_REVIEW, 0),
+            "orders_failed": created_rows.get(OrderStatus.FAILED, 0) + created_rows.get(OrderStatus.REFUND_PENDING, 0) + created_rows.get(OrderStatus.NEEDS_REVIEW, 0),
             "orders_refunded": created_rows.get(OrderStatus.REFUNDED, 0),
             "premium_3m": p3, "premium_6m": p6, "premium_12m": p12,
             "stars_orders": st_orders, "stars_sold": int(st_sold),

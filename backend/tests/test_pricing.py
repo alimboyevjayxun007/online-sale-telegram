@@ -66,7 +66,7 @@ async def test_premium_unavailable_and_uzs(session):
     with pytest.raises(PlanUnavailable):
         await p.quote_premium(plan(1, cost=None))
     q = await p.quote_premium(plan())
-    assert q.price_uzs == 168000 and q.price_ton == Dc("4.39") and q.price_xtr == 1100
+    assert q.price_uzs == 174000 and q.price_ton == Dc("4.39") and q.price_xtr == 1100
 
 
 @pytest.mark.parametrize("amount,expected", [(50, "0.81"), (500, "8.03"), (1000, "16.05")])

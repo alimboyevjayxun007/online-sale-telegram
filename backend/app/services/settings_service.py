@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.errors import ValidationFailed
 from app.core.security import decrypt, encrypt
 from app.models import Setting
 
@@ -15,12 +16,28 @@ DEFAULTS: dict[str, Any] = {
     "payments.balance.enabled": True,
     "payments.topup.stars.enabled": True,
     "payments.invoice_ttl_minutes": 20,
+    "payments.click.enabled": True,  # offered only when the keys are configured
+    "payments.payme.enabled": True,
+    "payments.card.ttl_minutes": 30,
+    "sales.telegram_enabled": False,  # Telegram allows digital goods in bots for Stars only: the website sells
+    "sales.site_link_in_bot": False,
+    "seller.name": "",
+    "seller.inn": "",
+    "seller.address": "",
+    "seller.phone": "",
+    "seller.email": "",
+    "fiscal.vat_percent": 0,
+    "fiscal.premium_mxik": "",
+    "fiscal.premium_package": "",
+    "fiscal.stars_mxik": "",
+    "fiscal.stars_package": "",
     "pricing.network_fee_ton": "0.05",
     "pricing.min_margin_percent": "2",
     "pricing.round_step_usd": "0.05",
     "pricing.stars.markup_percent": "7",
     "pricing.stars.max_amount": 100000,
     "pricing.star_usd_rate": "0.013",
+    "pricing.uzs.markup_percent": "3",  # card commission + the gap between the official and the market dollar
     "pricing.topup.min_usd": "1",
     "pricing.topup.max_usd": "5000",
     "pricing.premium_default_markup_percent": "8",
@@ -84,6 +101,10 @@ class SettingsService:
     async def set(self, key: str, value: Any, actor: int | None = None) -> None:
         if key not in DEFAULTS:
             raise KeyError(key)
+        if isinstance(DEFAULTS[key], int) and not isinstance(DEFAULTS[key], bool) and isinstance(value, str):
+            if not value.strip().lstrip("-").isdigit():
+                raise ValidationFailed(f"{key}: whole number expected")
+            value = int(value)  # admin forms send text
         secret = key in SECRET_KEYS
         stored = encrypt(value, get_settings().encryption_key.get_secret_value()) if secret and value else value
         stmt = insert(Setting).values(key=key, value=stored, is_secret=secret, updated_by=actor)

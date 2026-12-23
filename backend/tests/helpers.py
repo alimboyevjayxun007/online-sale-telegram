@@ -96,7 +96,8 @@ class Env:
         return self
 
 
-async def seed(session):
+async def seed(session, telegram_sales=True):
+    await SettingsService(session).set("sales.telegram_enabled", telegram_sales)
     rs = RateService(session, get_redis())
     await rs.set_rate("TON_USD", Dc(3), "t")
     await rs.set_rate("USD_UZS", Dc(12800), "t")

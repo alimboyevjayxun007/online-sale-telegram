@@ -18,6 +18,7 @@ class OrderStatus(StrEnum):
     COMPLETED = "completed"
     FAILED = "failed"
     NEEDS_REVIEW = "needs_review"
+    REFUND_PENDING = "refund_pending"  # card money must still be returned to the buyer
     REFUNDED = "refunded"
     EXPIRED = "expired"
     CANCELLED = "cancelled"
@@ -32,6 +33,11 @@ class PaymentMethod(StrEnum):
     TON = "ton"
     STARS = "stars"
     BALANCE = "balance"
+    CLICK = "click"
+    PAYME = "payme"
+
+
+CARD_METHODS = frozenset({PaymentMethod.CLICK, PaymentMethod.PAYME})
 
 
 class PaymentStatus(StrEnum):

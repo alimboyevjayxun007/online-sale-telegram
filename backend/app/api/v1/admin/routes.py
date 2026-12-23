@@ -393,6 +393,9 @@ async def refresh_prices(actor: AdminActor, session: Session) -> dict[str, int]:
 
 # ---------- settings ----------
 EDITABLE_PREFIXES = (
+    "sales.",
+    "seller.",
+    "fiscal.",
     "payments.",
     "pricing.",
     "fulfillment.",
@@ -797,6 +800,8 @@ async def health(actor: AdminActor, session: Session) -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         out["redis"] = False
     out["maintenance"] = bool(await SettingsService(session).get("bot.maintenance"))
+    cfg = get_settings()
+    out["click_ready"], out["payme_ready"] = cfg.click_ready, cfg.payme_ready
     out["payment_methods"] = {
         m.value: bool(await SettingsService(session).get(f"payments.{m.value}.enabled")) for m in PaymentMethod
     }

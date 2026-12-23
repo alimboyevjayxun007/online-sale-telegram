@@ -50,7 +50,7 @@ export const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in cr
 /* ---------- response types ---------- */
 export interface Me {
   id: number; name: string | null; username: string | null; language: "uz" | "ru" | "en";
-  balance_usd: string; balance_uzs: number; balance_ton: string; is_admin: boolean;
+  balance_usd: string; balance_uzs: number; balance_ton: string; shop_open: boolean; is_admin: boolean;
   role: "owner" | "admin" | "support" | null; ref_link: string | null;
 }
 export interface Plan {
@@ -66,10 +66,10 @@ export interface Catalog {
 export interface Order {
   public_id: string; product_type: "premium" | "stars"; plan_months: number | null; stars_amount: number | null;
   recipient_type: "self" | "other"; recipient_username: string | null; recipient_name: string | null;
-  status: OrderStatus; payment_method: "ton" | "stars" | "balance"; price_usd: string; discount_usd: string;
+  status: OrderStatus; payment_method: "ton" | "stars" | "balance" | "click" | "payme"; price_usd: string; discount_usd: string;
   price_amount: string | null; price_currency: string | null; created_at: string; completed_at: string | null; error_code: string | null;
 }
-export type OrderStatus = "awaiting_payment" | "paid" | "processing" | "completed" | "failed" | "needs_review" | "refunded" | "expired" | "cancelled";
+export type OrderStatus = "awaiting_payment" | "paid" | "processing" | "completed" | "failed" | "needs_review" | "refund_pending" | "refunded" | "expired" | "cancelled";
 export interface PaymentInfo {
   payment_id: string; method: "ton" | "stars" | "balance"; amount: string; currency: string; expires_at: string | null;
   status?: string; purpose?: string; address?: string; amount_nano?: string; comment?: string; tonkeeper_link?: string;

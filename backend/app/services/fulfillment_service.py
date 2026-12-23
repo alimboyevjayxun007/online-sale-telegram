@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.enums import (
+    CARD_METHODS,
     BalanceTxType,
     Direction,
     HotWalletTxKind,
@@ -22,6 +23,7 @@ from app.core.money import D, quantize
 from app.core.timeutil import now_utc
 from app.i18n import t
 from app.models import HotWalletTransaction, Order, Payment, StarsTransaction, User
+from app.providers.cards import ClickRefunds
 from app.providers.fulfillment.base import DeliveryResult, FulfillmentProvider
 from app.providers.fulfillment.bot_stars import GIFT_STARS
 from app.providers.fulfillment.gateway import StarsGateway
@@ -251,7 +253,8 @@ class FulfillmentService:
 
     # ---------- refunds / admin actions ----------
     async def refund(self, order: Order, actor: str, to: str = "auto") -> Order:
-        if order.status not in (OrderStatus.FAILED, OrderStatus.NEEDS_REVIEW, OrderStatus.PAID):
+        pending = order.status == OrderStatus.REFUND_PENDING
+        if not pending and order.status not in (OrderStatus.FAILED, OrderStatus.NEEDS_REVIEW, OrderStatus.PAID):
             raise InvalidState(f"cannot refund {order.status.value}")
         user = await self.session.get(User, order.user_id)
         assert user is not None
@@ -260,6 +263,8 @@ class FulfillmentService:
             .where(Payment.order_id == order.id, Payment.status == PaymentStatus.CONFIRMED)
             .order_by(Payment.id.desc())
         )
+        if payment is not None and payment.method in CARD_METHODS:
+            return await self._refund_card(order, user, payment, actor, manual=pending)
         refunded_stars = False
         if (
             payment is not None
@@ -294,6 +299,30 @@ class FulfillmentService:
             note = t(user.language, "refund_balance", amount=f"{order.price_usd:.2f} $")
         await self.referral.revoke_for_order(order)
         await self.orders.transition(order, OrderStatus.REFUNDED, actor, locked_at=None)
+        await self.notifier.notify_order(order, user, "order_failed", oid=order.public_id, refund=note)
+        return order
+
+    async def _refund_card(self, order: Order, user: User, payment: Payment, actor: str, manual: bool) -> Order:
+        """Return money to the card. Click has an API for it; Payme is cancelled by a person in its cabinet, which
+        then calls our CancelTransaction. ``manual``: an admin confirms that a pending refund has been made."""
+        returned = manual
+        if not manual and payment.method == PaymentMethod.CLICK:
+            try:
+                returned = await ClickRefunds(self.session).reverse(payment)
+            except Exception as exc:  # noqa: BLE001 - unknown result: a person checks the cabinet
+                log.warning("click_reversal_failed", order=order.public_id, error=str(exc))
+        await self.referral.revoke_for_order(order)
+        if returned:
+            payment.status = PaymentStatus.REFUNDED
+            await self.orders.transition(order, OrderStatus.REFUNDED, actor, locked_at=None)
+        else:
+            await self.orders.transition(order, OrderStatus.REFUND_PENDING, actor, locked_at=None)
+            await self.notifier.alert(
+                f"💳 {order.public_id}: {payment.amount:.0f} so'mni {payment.method.value.capitalize()} kabinetida "
+                f"qaytaring ({payment.public_id}), so'ng buyurtmada «Pul qaytarildi» ni bosing.",
+                "crit",
+            )
+        note = t(user.language, "refund_card" if returned else "refund_card_pending", amount=f"{payment.amount:.0f}")
         await self.notifier.notify_order(order, user, "order_failed", oid=order.public_id, refund=note)
         return order
 

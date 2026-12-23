@@ -35,9 +35,26 @@ class Settings(BaseSettings):
     admin_ton_address: str = ""
     admin_ton_memo: str = ""
 
+    # card payments on the website; a provider is offered only when all of its keys are set
+    click_service_id: str = ""
+    click_merchant_id: str = ""
+    click_merchant_user_id: str = ""  # needed for automatic refunds
+    click_secret_key: SecretStr = SecretStr("")
+    payme_merchant_id: str = ""
+    payme_key: SecretStr = SecretStr("")  # the TEST key while PAYME_TEST=true
+    payme_test: bool = False
+
     fragment_mode: Literal["direct", "api"] = "direct"
     fragment_api_key: SecretStr = SecretStr("")
     sentry_dsn: str = ""
+
+    @property
+    def click_ready(self) -> bool:
+        return bool(self.click_service_id and self.click_merchant_id and self.click_secret_key.get_secret_value())
+
+    @property
+    def payme_ready(self) -> bool:
+        return bool(self.payme_merchant_id and self.payme_key.get_secret_value())
 
     @property
     def is_production(self) -> bool:

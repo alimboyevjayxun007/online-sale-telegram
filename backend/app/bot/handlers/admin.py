@@ -509,6 +509,10 @@ async def screen_order(ev: Message | CallbackQuery, svc: Services, role: AdminRo
             else []
         )
         rows.append([btn("🔄 Qayta urinish", Adm(sec="orders", act="retry", id=o.public_id), style="primary")])
+    if o.status == OrderStatus.REFUND_PENDING and has(role, AdminRole.ADMIN):
+        rows.append(
+            [btn("✅ Pul kartaga qaytarildi", Adm(sec="orders", act="refund", id=o.public_id), style="success")]
+        )
     if o.status in (OrderStatus.NEEDS_REVIEW, OrderStatus.FAILED, OrderStatus.PAID) and has(role, AdminRole.ADMIN):
         rows.append([btn("↩️ Pulni qaytarish", Adm(sec="orders", act="refund", id=o.public_id), style="danger")])
     rows.append([btn("👤 Xaridor", Adm(sec="users", act="view", id=str(o.user_id)))])

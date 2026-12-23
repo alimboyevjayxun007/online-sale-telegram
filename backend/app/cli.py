@@ -141,6 +141,7 @@ def db_dev_seed() -> None:
             if not await svc.settings.get("hot_wallet.address"):
                 await svc.settings.set("hot_wallet.address", "UQDevHotWalletAddressDevHotWalletAddressDevHotWalletAd")
             await svc.settings.set("bot.support_username", "soft_support")
+            await svc.settings.set("sales.telegram_enabled", True)  # both channels, so that everything can be tried
             await session.commit()
         await dispose_engine()
         await get_redis().aclose()

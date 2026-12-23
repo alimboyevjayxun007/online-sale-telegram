@@ -36,13 +36,13 @@ ok(bodyText.includes("Promokod qo'llandi") && bodyText.includes("30.55"), "promo
 // 4. maintenance toggle blocks users, admin still works
 await admin.goto(`${BASE}/admin/settings`); await admin.waitForSelector("[data-testid=maint-btn]");
 await admin.click("[data-testid=maint-btn]"); await admin.getByText("Tasdiqlash").click(); await admin.waitForTimeout(1500);
-await buyer.goto(`${BASE}/`); await buyer.waitForTimeout(2500);
+await buyer.goto(`${BASE}/app`); await buyer.waitForTimeout(2500);
 ok((await buyer.textContent("body")).includes("Texnik ishlar"), "maintenance screen for users");
 await admin.goto(`${BASE}/admin`); await admin.waitForTimeout(2500);
 ok((await admin.textContent("body")).includes("Dashboard"), "admin still works during maintenance");
 await admin.goto(`${BASE}/admin/settings`); await admin.waitForSelector("[data-testid=maint-btn]");
 await admin.click("[data-testid=maint-btn]"); await admin.getByText("Tasdiqlash").click(); await admin.waitForTimeout(1500);
-await buyer.goto(`${BASE}/`); await buyer.waitForTimeout(2000);
+await buyer.goto(`${BASE}/app`); await buyer.waitForTimeout(2000);
 ok((await buyer.textContent("body")).includes("Salom"), "maintenance off → users back");
 
 // 5. audit trail has the actions

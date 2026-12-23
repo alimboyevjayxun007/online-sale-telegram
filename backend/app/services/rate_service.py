@@ -17,8 +17,9 @@ SOURCES: dict[str, list[RateSource]] = {
     "TON_USD": [TonApiRates(), CoinGeckoRates()],
     "USD_UZS": [CbuRates()],
 }
-USD_UZS_FALLBACK = Decimal("12050")  # display only: no payment is ever taken in so'm
+USD_UZS_FALLBACK = Decimal("12050")  # display only, never used to charge a card
 MAX_AGE = timedelta(hours=1)
+UZS_MAX_AGE = timedelta(hours=48)  # the central bank rate changes once a day
 
 
 class RateService:
@@ -46,6 +47,13 @@ class RateService:
     async def last_ton_usd(self) -> Decimal:
         """Last known rate of any age (0 if there never was one) — for bookkeeping and display only."""
         return await self._get("TON_USD") or Decimal(0)
+
+    async def require_usd_uzs(self) -> Decimal:
+        """Fresh official rate for card payments; refuses to guess like ton_usd()."""
+        rate = await self._get("USD_UZS", UZS_MAX_AGE)
+        if rate is None:
+            raise RateUnavailable("no fresh USD/UZS rate")
+        return rate
 
     async def usd_uzs(self) -> Decimal:
         return await self._get("USD_UZS") or USD_UZS_FALLBACK

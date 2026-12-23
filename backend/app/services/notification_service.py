@@ -44,6 +44,8 @@ class NotificationService:
         self.m, self.settings = messenger, settings
 
     async def notify_user(self, user: User, key: str, reply_markup: Any = None, **kw: Any) -> int | None:
+        if user.id < 0:  # website guest: no Telegram chat
+            return None
         try:
             return await self.m.send(user.id, t(user.language, key, **kw), reply_markup)
         except Exception as exc:  # noqa: BLE001 - never break money flows because of a failed message
@@ -51,11 +53,14 @@ class NotificationService:
             return None
 
     async def notify_order(self, order: Order, user: User, key: str, reply_markup: Any = None, **kw: Any) -> None:
+        chat = user.id if user.id > 0 else order.notify_chat_id
+        if chat is None:
+            return
         text = t(user.language, key, **kw)
         try:
-            if order.bot_message_id and await self.m.edit(user.id, order.bot_message_id, text, reply_markup):
+            if order.bot_message_id and await self.m.edit(chat, order.bot_message_id, text, reply_markup):
                 return
-            msg_id = await self.m.send(user.id, text, reply_markup)
+            msg_id = await self.m.send(chat, text, reply_markup)
             if msg_id and not order.bot_message_id:
                 order.bot_message_id = msg_id
         except Exception as exc:  # noqa: BLE001

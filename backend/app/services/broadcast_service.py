@@ -21,6 +21,7 @@ class BroadcastService:
 
     def _audience(self, segment: dict[str, Any]) -> Any:
         conds: list[Any] = [
+            User.id > 0,  # website guests have no Telegram chat
             User.is_banned.is_(False),
             User.is_bot_blocked.is_(False),
             User.marketing_opt_out.is_(False),

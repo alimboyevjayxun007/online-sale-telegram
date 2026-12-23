@@ -58,7 +58,7 @@ def payment_dict(p: Payment) -> dict[str, Any]:
     }
 
 
-async def rate_limit(user_id: int, bucket: str, limit: int, window: int = 60) -> None:
+async def rate_limit(user_id: int | str, bucket: str, limit: int, window: int = 60) -> None:
     redis = get_redis()
     key = f"rl:{bucket}:{user_id}"
     n = await redis.incr(key)
