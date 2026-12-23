@@ -8,10 +8,12 @@ from sqlalchemy import func, select
 
 from app.api.runtime import Runtime, Services, build_providers
 from app.core.db import session_maker
-from app.core.enums import BroadcastStatus
+from app.core.enums import BroadcastStatus, ProviderCode
+from app.core.errors import RateUnavailable
 from app.core.redis import get_redis
 from app.core.timeutil import now_utc, today_local, tz
 from app.models import BalanceTransaction, Broadcast, User
+from app.providers.fulfillment.fragment import FragmentDirectProvider
 from app.services.admin_service import AdminService
 from app.services.analytics_service import AnalyticsService, resolve_period
 from app.services.broadcast_service import BroadcastService
@@ -75,6 +77,11 @@ async def rates(rt: Runtime) -> None:
         if "USD_UZS" in got:
             await redis.set("rate:USD_UZS", str(got["USD_UZS"]), ex=6 * 3600)
         await s.commit()
+        try:
+            await svc.rates.ton_usd()
+        except RateUnavailable:
+            if await redis.set("alert:rate", "1", ex=3600, nx=True):
+                await svc.notifier.alert("GRAM/TON kursi olinmayapti: narxlar ko'rsatilmaydi, sotuv to'xtadi.", "crit")
 
 
 async def provider_prices(rt: Runtime) -> None:
@@ -178,13 +185,11 @@ async def fragment_health(rt: Runtime) -> None:
     async with session_maker()() as s:
         svc = Services(s, rt)
         providers = await build_providers(svc.settings, rt)
-        from app.core.enums import ProviderCode
-
         p = providers.get(ProviderCode.FRAGMENT_DIRECT)
-        if p is None or not await p.is_available():
+        if not isinstance(p, FragmentDirectProvider) or not await p.is_available():
             return
         try:
-            await p.resolve_recipient("telegram", "premium", 3)
+            await p.check_session()
         except Exception as exc:  # noqa: BLE001
             redis = get_redis()
             if not await redis.get("alert:fragment"):

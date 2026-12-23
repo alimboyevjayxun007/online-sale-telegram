@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from html import escape
 
 import structlog
 from sqlalchemy import select
@@ -113,11 +114,13 @@ class FulfillmentService:
         if not providers:
             await self._temporary_failure(order, user, "no_provider")
             return
+        reasons: list[str] = []
         for provider in providers:
             try:
                 result = await provider.deliver(order)
             except ProviderUnavailable as exc:
                 log.warning("provider_unavailable", provider=provider.code.value, order=order.public_id, error=str(exc))
+                reasons.append(f"{provider.code.value}: {exc}")
                 continue
             except RecipientInvalid as exc:
                 await self._fail(order, user, "recipient_invalid", str(exc))
@@ -125,22 +128,30 @@ class FulfillmentService:
             except ProviderUncertain as exc:
                 await self._needs_review(order, user, provider.code, str(exc))
                 return
+            except Exception as exc:  # noqa: BLE001 - unknown outcome: a human decides, never retry or refund blindly
+                log.exception("provider_crashed", provider=provider.code.value, order=order.public_id)
+                await self._needs_review(order, user, provider.code, f"{type(exc).__name__}: {exc}")
+                return
             await self._complete(order, user, provider.code, result)
             return
-        await self._temporary_failure(order, user, "providers_unavailable")
+        await self._temporary_failure(order, user, "providers_unavailable", "; ".join(reasons))
 
-    async def _temporary_failure(self, order: Order, user: User, code: str) -> None:
+    async def _temporary_failure(self, order: Order, user: User, code: str, reason: str = "") -> None:
         max_attempts = int(await self.settings.get("fulfillment.max_attempts"))
         if order.attempts >= max_attempts:
-            await self._fail(order, user, code, "max attempts reached")
+            await self._fail(order, user, code, reason or "max attempts reached")
             return
+        if order.attempts == 1:  # tell the admin early: cookies, KYC and balance problems need a human
+            await self.notifier.alert(
+                f"⏳ {order.public_id} yetkazilmadi, qayta urinamiz. Sabab: {escape((reason or code)[:300])}", "warn"
+            )
         delay = BACKOFF[min(order.attempts - 1, len(BACKOFF) - 1)]
         await self.orders.transition(
             order, OrderStatus.PAID, "worker", error_code=code, next_attempt_at=now_utc() + delay
         )
 
     async def _complete(self, order: Order, user: User, provider: ProviderCode, result: DeliveryResult) -> None:
-        ton_usd = await self.rates.ton_usd()
+        ton_usd = await self.rates.last_ton_usd()  # already delivered: a stale rate must not block completion
         star_rate = D(await self.settings.get("pricing.star_usd_rate"))
         cost_usd = result.cost_amount * ton_usd if result.cost_currency == "TON" else result.cost_amount * star_rate
         cost_usd = quantize(cost_usd + result.network_fee_ton * ton_usd)
@@ -207,6 +218,8 @@ class FulfillmentService:
                     who=f"@{user.username}" if user.username else user.first_name or "",
                     months=order.plan_months,
                 )
+        if result.warning:
+            await self.notifier.alert(f"⚠️ {order.public_id}: {result.warning}. Tekshirib qo'ying.", "warn")
         await self.notifier.alert(
             f"✅ {order.public_id} · {order.product_type.value} · {order.price_usd}$ · foyda {order.profit_usd}$ · {provider.value}",
             event="order_completed",
@@ -217,7 +230,7 @@ class FulfillmentService:
             order, OrderStatus.FAILED, "worker", error_code=code, error_message=message[:500], locked_at=None
         )
         await self.notifier.alert(
-            f"❌ {order.public_id} bajarilmadi: {code} ({message[:100]})", "warn", event="order_failed"
+            f"❌ {order.public_id} bajarilmadi: {code} ({escape(message[:100])})", "warn", event="order_failed"
         )
         if await self.settings.get("fulfillment.auto_refund"):
             await self.refund(order, "system")

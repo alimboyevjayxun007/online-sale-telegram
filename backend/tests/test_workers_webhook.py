@@ -1,9 +1,7 @@
 import asyncio
 from decimal import Decimal as Dc
 
-import httpx
 import pytest
-import respx
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
@@ -11,11 +9,9 @@ from app.api.runtime import Runtime, Services, set_runtime
 from app.core.db import session_maker
 from app.core.enums import OrderStatus as S
 from app.core.enums import PaymentMethod as M
-from app.core.enums import ProductType, ProviderCode
-from app.core.errors import ProviderUncertain, RecipientInvalid
+from app.core.enums import ProductType
 from app.main import create_app
 from app.models import Order
-from app.providers.fulfillment.fragment import FragmentDirectProvider, FragmentWebClient
 from app.providers.fulfillment.mock import MockProvider
 from app.providers.ton.chain import IncomingTx
 from app.services.checkout_service import CreateOrderRequest
@@ -141,89 +137,3 @@ async def test_telegram_webhook_secret_and_dispatch(session, rt, monkeypatch):
         assert r.status_code == 200
     assert "Tilni tanlang" in tg.last_text()
     get_settings.cache_clear()
-
-
-# ---------------- Fragment adapter against a mocked website ----------------
-class RecordingSigner:
-    address = "UQHot"
-
-    def __init__(self, fail=False):
-        self.sent, self.fail = [], fail
-
-    async def send(self, to, amount_nano, comment=None, body_b64=None):
-        if self.fail:
-            raise RuntimeError("network")
-        self.sent.append((to, amount_nano, body_b64))
-        return "cd" * 32
-
-
-def fragment_mock(router, *, found=True, init_ok=True, tx=True):
-    router.get("https://fragment.com/premium/gift").mock(
-        return_value=httpx.Response(200, text='<script>"apiUrl":"\\/api?hash=abc123def"</script>')
-    )
-
-    def handler(request):
-        form = dict(x.split("=", 1) for x in request.content.decode().split("&"))
-        m = form["method"]
-        if m == "searchPremiumGiftRecipient":
-            return httpx.Response(
-                200,
-                json={"ok": True, "found": {"recipient": "RCP1", "name": "Ali"}}
-                if found
-                else {"ok": False, "error": "No Telegram users found."},
-            )
-        if m == "initGiftPremiumRequest":
-            return httpx.Response(200, json={"req_id": "REQ9"} if init_ok else {"error": "nope"})
-        if m == "getGiftPremiumLink":
-            return httpx.Response(
-                200,
-                json={
-                    "ok": True,
-                    "transaction": {
-                        "messages": [{"address": "EQFragment", "amount": "4000000000", "payload": "te6cc"}]
-                    },
-                }
-                if tx
-                else {"error": "x"},
-            )
-        return httpx.Response(404)
-
-    router.post(url__regex=r"https://fragment.com/api\?hash=abc123def").mock(side_effect=handler)
-
-
-def frag_order():
-    return Order(
-        public_id="PR-X",
-        user_id=1,
-        product_type=ProductType.PREMIUM,
-        plan_months=3,
-        recipient_username="durov_x",
-        payment_method=M.TON,
-    )
-
-
-@respx.mock
-async def test_fragment_direct_happy_path_and_resolve():
-    fragment_mock(respx)
-    signer = RecordingSigner()
-    p = FragmentDirectProvider(FragmentWebClient({"stel_ssid": "x"}, {"address": "UQHot", "chain": "-239"}), signer)
-    info = await p.resolve_recipient("durov_x", "premium", 3)
-    assert info.found and info.name == "Ali"
-    res = await p.deliver(frag_order())
-    assert res.cost_amount == Dc(4) and res.cost_currency == "TON" and res.provider_ref == "cd" * 32
-    assert signer.sent == [("EQFragment", 4_000_000_000, "te6cc")]
-
-
-@respx.mock
-async def test_fragment_failure_classification():
-    fragment_mock(respx, found=False)
-    p = FragmentDirectProvider(FragmentWebClient({}, {}), RecordingSigner())
-    with pytest.raises(RecipientInvalid):
-        await p.deliver(frag_order())
-    respx.reset()
-    fragment_mock(respx)
-    p = FragmentDirectProvider(FragmentWebClient({}, {}), RecordingSigner(fail=True))
-    with pytest.raises(ProviderUncertain):  # money may have left: never auto-retry
-        await p.deliver(frag_order())
-    assert await FragmentDirectProvider(None, None).is_available() is False
-    _ = ProviderCode

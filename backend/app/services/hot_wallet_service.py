@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.enums import AdminRole, Direction, HotWalletTxKind
-from app.core.errors import Forbidden, InvalidState, ValidationFailed
+from app.core.errors import Forbidden, InvalidState, ProviderUncertain, ValidationFailed
 from app.core.money import D, to_nano
 from app.core.timeutil import now_utc
 from app.models import HotWalletTransaction
@@ -70,8 +70,14 @@ class HotWalletService:
             raise ValidationFailed("daily withdraw limit exceeded", limit=str(limit))
         if amount > await self.withdrawable():
             raise ValidationFailed("amount exceeds withdrawable balance (reserve)")
-        tx_hash = await self.signer.send(s.admin_ton_address, to_nano(amount), comment=s.admin_ton_memo or None)
-        rate = await self.rates.ton_usd()
+        tx_hash: str | None = None
+        uncertain: ProviderUncertain | None = None
+        try:
+            sent = await self.signer.send(s.admin_ton_address, to_nano(amount), comment=s.admin_ton_memo or None)
+            tx_hash = sent.tx_hash
+        except ProviderUncertain as exc:
+            uncertain = exc  # it may have left the wallet: record it so that it counts towards the daily limit
+        rate = await self.rates.last_ton_usd()
         self.session.add(
             HotWalletTransaction(
                 direction=Direction.OUT,
@@ -79,7 +85,7 @@ class HotWalletService:
                 amount_ton=amount,
                 amount_usd=amount * rate,
                 rate_used=rate,
-                tx_hash=tx_hash if len(tx_hash) == 64 else None,
+                tx_hash=tx_hash,
                 counterparty=s.admin_ton_address,
                 created_by=actor_id,
             )
@@ -88,9 +94,13 @@ class HotWalletService:
             actor_id,
             "wallet.withdraw",
             "hot_wallet",
-            tx_hash,
-            after={"amount_ton": str(amount), "to": s.admin_ton_address},
+            tx_hash or "unknown",
+            after={"amount_ton": str(amount), "to": s.admin_ton_address, "confirmed": uncertain is None},
         )
+        if uncertain is not None:
+            await self.session.commit()
+            raise uncertain
+        assert tx_hash is not None
         log.info("hot_wallet_withdraw", amount=str(amount), tx=tx_hash)
         return tx_hash
 

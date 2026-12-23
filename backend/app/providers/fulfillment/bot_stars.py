@@ -1,9 +1,16 @@
 from decimal import Decimal
 
 import structlog
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+    TelegramRetryAfter,
+    TelegramUnauthorizedError,
+)
 
 from app.core.enums import ProductType, ProviderCode
-from app.core.errors import ProviderUnavailable, RecipientInvalid
+from app.core.errors import ProviderUnavailable, ProviderUncertain, RecipientInvalid
 from app.models import Order
 from app.providers.fulfillment.base import DeliveryResult, ProviderPrices, RecipientInfo
 from app.providers.fulfillment.gateway import StarsGateway
@@ -42,14 +49,22 @@ class BotStarsProvider:
         stars = GIFT_STARS[months]
         assert order.recipient_user_id is not None
         try:
-            if await self.gw.star_balance() < stars:
-                raise ProviderUnavailable("bot stars balance too low")
+            balance = await self.gw.star_balance()
+        except Exception as exc:  # noqa: BLE001 - nothing was spent yet
+            raise ProviderUnavailable(f"cannot read the bot's stars balance: {exc}") from exc
+        if balance < stars:
+            raise ProviderUnavailable(f"bot stars balance too low: {balance} < {stars}")
+        try:
             await self.gw.gift_premium(order.recipient_user_id, months, stars)
-        except (ProviderUnavailable, RecipientInvalid):
-            raise
-        except Exception as exc:  # noqa: BLE001 - aiogram errors are classified by message
-            msg = str(exc).lower()
-            if "user_not_found" in msg or "bad request" in msg:
-                raise RecipientInvalid(str(exc)) from exc
-            raise ProviderUnavailable(str(exc)) from exc
+        except TelegramBadRequest as exc:
+            if "balance" in str(exc).lower():
+                raise ProviderUnavailable(str(exc)) from exc
+            raise RecipientInvalid(str(exc)) from exc
+        except TelegramForbiddenError as exc:
+            raise RecipientInvalid(str(exc)) from exc
+        except (TelegramRetryAfter, TelegramUnauthorizedError, TelegramNotFound) as exc:
+            raise ProviderUnavailable(str(exc)) from exc  # Telegram refused the call: nothing was sent
+        except Exception as exc:  # noqa: BLE001
+            # Timeout / 5xx: Telegram may have sent the gift although the answer was lost. Retrying could gift twice.
+            raise ProviderUncertain(f"gift result unknown: {exc}") from exc
         return DeliveryResult(f"gift-{order.public_id}", Decimal(stars), "XTR")

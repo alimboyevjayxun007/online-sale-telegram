@@ -39,8 +39,8 @@ make e2e     # brauzer E2E (Playwright), api+worker+web ishlab turganda
 ## Production (Ubuntu 24.04, Dockersiz)
 
 1. DNS: `A` yozuv → server IP. 2. `deploy/scripts/bootstrap_server.sh` (root) — PostgreSQL, Redis, Nginx, TLS, systemd.
-3. `/etc/premium/backend.env` ni to'ldiring (`deploy/env/backend.env.example`) — `BOT_TOKEN`ni **faqat serverda** kiriting.
-4. `deploy/scripts/deploy.sh` — migratsiya, webhook, build, restart.
+3. `/etc/premium/backend.env` ni to'ldiring — `BOT_TOKEN`ni **faqat serverda** kiriting (maxfiy kalitlar avtomatik yaratiladi).
+4. `sudo -u premium deploy/scripts/deploy.sh` — migratsiya, webhook, build, restart (joriy branch; boshqasi: `BRANCH=...`).
 5. `python -m app.cli wallet generate` — hot wallet **serverda** yaratiladi; 24 so'zni qog'ozga yozing.
 6. BotFather: Mini App URL = `https://<domen>/`, Menu Button avtomatik o'rnatiladi.
 

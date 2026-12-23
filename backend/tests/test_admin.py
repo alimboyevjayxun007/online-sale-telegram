@@ -7,10 +7,11 @@ from openpyxl import load_workbook
 
 from app.core.enums import AdminRole, HotWalletTxKind, PromoType
 from app.core.enums import BroadcastStatus as B
-from app.core.errors import Forbidden, InvalidState, NotFound, ValidationFailed
+from app.core.errors import Forbidden, InvalidState, NotFound, ProviderUncertain, ValidationFailed
 from app.core.redis import get_redis
 from app.models import Admin, PremiumPlan
 from app.providers.ton.chain import IncomingTx
+from app.providers.ton.wallet import SentTransfer
 from app.services.admin_service import AdminService
 from app.services.analytics_service import AnalyticsService, resolve_period
 from app.services.broadcast_service import BroadcastService
@@ -167,9 +168,16 @@ class FakeSigner:
     def __init__(self):
         self.sent = []
 
-    async def send(self, to, amount_nano, comment=None, body_b64=None):
+    uncertain = False
+
+    def account_info(self):
+        return {}
+
+    async def send(self, to, amount_nano, comment=None, body_b64=None, valid_until=None):
         self.sent.append((to, amount_nano, comment))
-        return "ab" * 32
+        if self.uncertain:
+            raise ProviderUncertain("no answer")
+        return SentTransfer("ab" * 32)
 
 
 async def test_hot_wallet_withdraw_rules(session, env):
@@ -190,6 +198,16 @@ async def test_hot_wallet_withdraw_rules(session, env):
     await env.settings.set("hot_wallet.frozen", True)
     with pytest.raises(InvalidState):
         await hw.withdraw_to_admin(Dc(1), 1000, AdminRole.OWNER)
+
+
+async def test_uncertain_withdrawal_is_recorded_and_counts_towards_limit(session, env):
+    await env.settings.set("hot_wallet.address", "UQHot")
+    signer = FakeSigner()
+    signer.uncertain = True
+    hw = HotWalletService(session, env.settings, FakeChain(Dc(125)), signer, env.rates)
+    with pytest.raises(ProviderUncertain):
+        await hw.withdraw_to_admin(Dc(50), 1000, AdminRole.OWNER)
+    assert await hw.withdrawn_today() == Dc(50)
 
 
 async def test_auto_sweep_only_when_enabled(session, env):

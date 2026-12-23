@@ -320,6 +320,21 @@ register(
             "ru": "Этот тариф сейчас недоступен.",
             "en": "This plan is currently unavailable.",
         },
+        "err_RATE_UNAVAILABLE": {
+            "uz": "Kurs vaqtincha olinmayapti. Birozdan keyin urinib ko'ring.",
+            "ru": "Курс временно недоступен. Попробуйте чуть позже.",
+            "en": "The exchange rate is temporarily unavailable. Please try again later.",
+        },
+        "err_ALREADY_PREMIUM": {
+            "uz": "Bu akkauntda Premium allaqachon bor, sovg'a qilib bo'lmaydi.",
+            "ru": "У этого аккаунта уже есть Premium, подарить нельзя.",
+            "en": "This account already has Premium and cannot receive a gift.",
+        },
+        "err_RECIPIENT_INVALID": {
+            "uz": "Bunday foydalanuvchi topilmadi. Username'ni tekshiring.",
+            "ru": "Пользователь не найден. Проверьте username.",
+            "en": "User not found. Please check the username.",
+        },
         "err_RATE_LIMITED": {
             "uz": "Juda ko'p urinish. Biroz kuting.",
             "ru": "Слишком много попыток. Подождите.",

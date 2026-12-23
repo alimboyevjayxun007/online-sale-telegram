@@ -1,10 +1,16 @@
+import json
 from decimal import Decimal
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 
 from app.core.config import get_settings
 from app.core.money import D
+
+
+def parse_json(r: httpx.Response) -> Any:
+    """JSON numbers become Decimal: these APIs send rates as plain numbers and floats are banned for money."""
+    return json.loads(r.text, parse_float=Decimal)
 
 
 class RateSource(Protocol):
@@ -28,7 +34,7 @@ class TonApiRates:
                 "https://tonapi.io/v2/rates", params={"tokens": "ton", "currencies": "usd"}, headers=headers
             )
             r.raise_for_status()
-            return D(r.json()["rates"]["TON"]["prices"]["USD"])
+            return D(parse_json(r)["rates"]["TON"]["prices"]["USD"])
 
 
 class CoinGeckoRates:
@@ -43,7 +49,7 @@ class CoinGeckoRates:
                 params={"ids": "the-open-network", "vs_currencies": "usd"},
             )
             r.raise_for_status()
-            return D(r.json()["the-open-network"]["usd"])
+            return D(parse_json(r)["the-open-network"]["usd"])
 
 
 class CbuRates:
@@ -55,4 +61,4 @@ class CbuRates:
         async with httpx.AsyncClient(timeout=10) as c:
             r = await c.get("https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/")
             r.raise_for_status()
-            return D(r.json()[0]["Rate"])
+            return D(parse_json(r)[0]["Rate"])

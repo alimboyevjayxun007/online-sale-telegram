@@ -34,6 +34,16 @@ cp -n /opt/premium/app/deploy/env/webapp.env.example /etc/premium/webapp.env
 sed -i "s#CHANGE_ME@127.0.0.1:5432#$PGPASS@127.0.0.1:5432#; s#:CHANGE_ME@127.0.0.1:6379#:$REDISPASS@127.0.0.1:6379#; s#premium.example.uz#$DOMAIN#g" /etc/premium/backend.env /etc/premium/webapp.env
 chown premium:premium /etc/premium/*.env; chmod 600 /etc/premium/*.env
 
+# secrets are generated once; an existing value is never touched
+set_if_empty() { sed -i "s#^$1=\$#$1=$2#" /etc/premium/backend.env; }
+set_if_empty APP_SECRET_KEY "$(openssl rand -hex 32)"
+set_if_empty WEBHOOK_SECRET "$(openssl rand -hex 32)"
+set_if_empty ENCRYPTION_KEY "$(openssl rand -base64 32 | tr '+/' '-_')"
+
+# deploy.sh runs as `premium` and may restart exactly these three services, nothing else
+echo 'premium ALL=(root) NOPASSWD: /usr/bin/systemctl restart premium-api premium-worker premium-web' > /etc/sudoers.d/premium
+chmod 440 /etc/sudoers.d/premium; visudo -cf /etc/sudoers.d/premium
+
 # units + nginx
 cp /opt/premium/app/deploy/systemd/*.service /opt/premium/app/deploy/systemd/*.timer /etc/systemd/system/
 sed "s/premium.example.uz/$DOMAIN/g" /opt/premium/app/deploy/nginx/premium.conf > /etc/nginx/sites-available/premium.conf
@@ -49,8 +59,7 @@ nginx -t && systemctl reload nginx
 systemctl daemon-reload
 echo
 echo "NEXT STEPS (as root):"
-echo "  1. nano /etc/premium/backend.env     → fill BOT_TOKEN, BOT_USERNAME, ADMIN_TON_ADDRESS, TONAPI_KEY, LOG_CHAT_ID, and run"
-echo "     sudo -u premium /opt/premium/app/backend/.venv/bin/python -m app.cli gen-keys   (after first deploy) for APP_SECRET_KEY/ENCRYPTION_KEY/WEBHOOK_SECRET"
+echo "  1. nano /etc/premium/backend.env     → fill BOT_TOKEN, BOT_USERNAME, ADMIN_TON_ADDRESS, TONAPI_KEY, LOG_CHAT_ID"
 echo "  2. nano /etc/premium/webapp.env      → NEXT_PUBLIC_BOT_USERNAME"
 echo "  3. sudo -u premium /opt/premium/app/deploy/scripts/deploy.sh"
 echo "  4. sudo -u premium bash -c 'set -a; source /etc/premium/backend.env; cd /opt/premium/app/backend && .venv/bin/python -m app.cli wallet generate'   ← WRITE THE 24 WORDS ON PAPER"

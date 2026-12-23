@@ -4073,7 +4073,7 @@ shuni tanlashingiz mumkin.
 | 11 Analitika | ✅ | Qo'lda hisoblangan qiymatlar, Toshkent vaqt chegaralari (23:59/00:01), davrlar |
 | 12–13 Mini App (user + admin) | ✅ | `next build`, ESLint, `tsc`, **haqiqiy brauzerda** (Playwright) light/dark |
 | 14 Broadcast/obuna/bildirishnoma | ✅ | Bloklanganlar, flood-wait, segmentlar, pauza/bekor |
-| 15 Xavfsizlik/test | ✅ | 77 backend test + 2 brauzer E2E skript |
+| 15 Xavfsizlik/test | ✅ | 106 backend test + 2 brauzer E2E skript |
 | 16 Deploy (Dockersiz) | ✅* | `nginx -t` + haqiqiy nginx orqali TLS/proksi/kesh; backup→`age`→restore haqiqiy bazada; `bash -n`, `systemd-analyze verify` |
 | 17 Ishga tushirish | ⏳ | Sizning serveringiz va tokeningiz kerak (quyida) |
 
@@ -4087,7 +4087,7 @@ shuni tanlashingiz mumkin.
 | Mini App: `@tma.js/sdk-react`, `next-intl`, shadcn/ui, zod, react-hook-form | Telegram'ning rasmiy `telegram-web-app.js` + o'z `lib/tma.ts`, o'z lug'at, o'z UI komponentlar | Kamroq bog'liqlik, versiya mos kelmasligi xavfi yo'q |
 | Sozlamalar keshi Redis'da | Jarayon ichida 5 soniyalik kesh | Soddaroq; bir necha jarayon orasida ≤5 s kechikish |
 | Admin buyruqlari/ekranlar `Adm` (admin) faqat uz tilida | Shunday | Admin — o'zbekcha |
-| Fragment narxlarini avtomatik o'qish | **Yo'q** — zaxira: USD ro'yxat narxi (3/6/12 oy: 11.99/15.99/28.99 $, Stars 0.015 $) joriy TON kursiga o'tkaziladi; admin panelda "Tannarx (TON)" kiritilsa, u ustun | Fragment ochiq API'si yo'q, jonli tekshirib bo'lmadi |
+| Fragment narxlarini avtomatik o'qish | **Bor**: worker har 10 daqiqada ochiq sahifalardan USD narxni o'qiydi (jonli tekshirilgan). Narx birdan 2 baravardan ko'p tushsa, e'tiborga olinmaydi | Qo'lda kiritilgan TON tannarx kurs o'zgarganda eskiradi, shuning uchun jonli USD narx uni almashtiradi |
 | `fragment_api` (uchinchi tomon) provider | Interfeys bor, **vendor ulanmagan** (o'zini "mavjud emas" deb ko'rsatadi) | Qaysi servis tanlanishi hali noma'lum |
 | Stars bilan to'lanmagan buyurtmada `bot_stars` zaxirasi | **Faqat zararsiz bo'lsa** (tannarx ≤ narx) | Testda aniqlangan: 12 oy = 2500 ⭐ ≈ 32.5 $ > 31.5 $ narx |
 | Promokod chegirmasi | Narx min. foydadan past tushmaydi, 0.01 ga **yuqoriga** yaxlitlanadi | Testda aniqlangan: yaxlitlanmagan narx (12.393 $) chiqayotgan edi |
@@ -4095,15 +4095,24 @@ shuni tanlashingiz mumkin.
 
 ### 23.3 Tasdiqlanmagan (siz serverda birinchi bo'lib sinaysiz)
 
-1. **Fragment (direct) adapteri** sayt ichki JSON so'rovlariga (`searchPremiumGiftRecipient`, `initGiftPremiumRequest`,
-   `getGiftPremiumLink`) moslab yozilgan va `respx` bilan sinalgan; **haqiqiy saytda tekshirilmagan**. Ish tartibi:
-   Fragment cookie'larini kiritish → 0.1 TON emas, **eng kichik real buyurtma** (50 ⭐) bilan sinash → keyin 3 oylik Premium.
-   Noaniq holatda tizim avtomatik qayta urinmaydi (`needs_review`), shuning uchun xato qimmatga tushmaydi.
-2. **TonAPI** javob formati (`decoded_body.text`, `in_msg.value`) hujjatga ko'ra yozilgan; jonli tekshirilmagan.
+1. **Fragment (direct) adapteri.** Jonli saytda tekshirilgan: sessiyaga bog'langan hash, oluvchini qidirish, narxlar,
+   cookie yaroqsizligini aniqlash. **Tekshirilmagan** (KYC'dan o'tgan akkaunt va haqiqiy pul kerak): `init → link → to'lov →
+   confirm` qadamlari; ular ochiq kodli `pyfragment` klientiga moslab yozilgan va soxta sayt bilan sinalgan.
+   Ish tartibi: cookie kiritish → **eng kichik real buyurtma** (50 ⭐) → keyin 3 oylik Premium.
+2. **Hot wallet'dan haqiqiy o'tkazma.** Balans/holat o'qish va "mablag' yetarli emas" yo'li jonli tarmoqda tekshirilgan;
+   pul bilan o'tkazma va uning blokcheynda topilishi faqat soxta tarmoqda sinalgan.
 3. **Telegram Bot API chaqiruvlari** (`giftPremiumSubscription`, `getMyStarBalance`, `refundStarPayment`, rangli `style`
    tugmalar) aiogram 3.31 imzolari bo'yicha; Telegram bilan jonli sinalmagan.
 4. **TON Connect hamyon bilan haqiqiy tranzaksiya** (payload brauzerda to'g'ri yig'iladi, lekin hamyon tasdig'i sinalmagan).
 5. **Telegram ichidagi Mini App** (MainButton, BackButton, `openInvoice`) — oddiy brauzerda zaxira tugmalar bilan sinalgan.
+
+### 23.3a Pul xavfsizligi qoidalari (audit natijasida)
+
+- Yangi kurs (≤1 soat) bo'lmasa, narx **taxmin qilinmaydi**: sotuv to'xtaydi va adminga xabar boradi.
+- Buyurtma faqat o'tkazma blokcheynda topilgandan keyin "Tayyor" bo'ladi. Xabar muddati o'tib, hamyon `seqno`si
+  o'zgarmagan bo'lsa, pul aniq ketmagan — qayta urinish xavfsiz. Boshqa har qanday noaniqlik → `needs_review`.
+- `giftPremiumSubscription` javobi yo'qolsa, sovg'a qayta yuborilmaydi → `needs_review`.
+- Oluvchi (mavjudligi, Premium borligi) to'lovdan **oldin** tekshiriladi. Fragment javob bermasa, sotuv to'smaydi.
 
 ### 23.4 Birinchi ishga tushirish tartibi (siz bajarasiz)
 

@@ -729,7 +729,7 @@ async def screen_fin(ev: Message | CallbackQuery, svc: Services, role: AdminRole
         try:
             hw = svc.hot_wallet()
             bal, wd = await hw.balance(), await hw.withdrawable()
-            rate = await svc.rates.ton_usd()
+            rate = await svc.rates.last_ton_usd()
             lines.append(
                 f"💎 Hot wallet: {bal:.2f} TON (≈ {bal * rate:.2f} $)\n   Rezerv: {await svc.settings.get('hot_wallet.reserve_ton')} TON · Yechish mumkin: {wd:.2f} TON"
             )
@@ -919,7 +919,7 @@ async def on_expense_note(m: Message, svc: Services, state: FSMContext, user: Us
 
 # ---------------- pricing ----------------
 async def screen_price(ev: Message | CallbackQuery, svc: Services) -> None:
-    ton, uzs_rate = await svc.rates.ton_usd(), await svc.rates.usd_uzs()
+    ton, uzs_rate = await svc.rates.last_ton_usd(), await svc.rates.usd_uzs()
     lines = [
         f"🏷 <b>Narxlar</b> (1 TON = {ton:.2f} $ · 1 $ = {int(uzs_rate):,} so'm)\n━━━━━━━━━━━━━━━━".replace(",", " ")
     ]

@@ -79,7 +79,7 @@ def bot_set_webhook() -> None:
         bot = create_bot()
         if bot is None:
             typer.echo("BOT_TOKEN is empty", err=True)
-        raise typer.Exit(1)
+            raise typer.Exit(1)
         await configure_bot(bot)
         await set_webhook(bot)
         info = await bot.get_webhook_info()

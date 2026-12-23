@@ -10,6 +10,8 @@ from app.models import Order
 class ProviderPrices:
     premium_ton: dict[int, Decimal] = field(default_factory=dict)
     star_unit_ton: Decimal | None = None
+    premium_usd: dict[int, Decimal] = field(default_factory=dict)
+    star_unit_usd: Decimal | None = None
 
 
 @dataclass
@@ -28,6 +30,7 @@ class DeliveryResult:
     cost_amount: Decimal
     cost_currency: str  # "TON" | "XTR"
     network_fee_ton: Decimal = Decimal(0)
+    warning: str | None = None  # delivered, but an admin should have a look
 
 
 class FulfillmentProvider(Protocol):

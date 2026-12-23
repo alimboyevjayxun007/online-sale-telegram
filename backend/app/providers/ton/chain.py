@@ -54,6 +54,23 @@ class TonApiChain:
             )
         return out
 
+    async def find_outgoing(self, address: str, destination: str, amount_nano: int, after_lt: int) -> str | None:
+        """Hash of the wallet transaction newer than ``after_lt`` that sent exactly this amount to ``destination``.
+
+        Both addresses are in the raw form (``0:hex``).
+        """
+        async with httpx.AsyncClient(timeout=15, headers=self.headers) as c:
+            r = await c.get(f"{self.base}/v2/blockchain/accounts/{address}/transactions", params={"limit": 20})
+            r.raise_for_status()
+        for tx in r.json().get("transactions", []):
+            if int(tx["lt"]) <= after_lt:
+                continue
+            for msg in tx.get("out_msgs") or []:
+                dest = (msg.get("destination") or {}).get("address")
+                if dest == destination and int(msg.get("value") or 0) == amount_nano:
+                    return str(tx["hash"])
+        return None
+
     async def get_balance(self, address: str) -> Decimal:
         async with httpx.AsyncClient(timeout=15, headers=self.headers) as c:
             r = await c.get(f"{self.base}/v2/accounts/{address}")

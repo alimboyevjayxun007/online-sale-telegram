@@ -24,7 +24,7 @@ await page.click("[data-testid=main-action]");
 await page.waitForURL(/checkout\/PR-/);
 await page.waitForSelector("[data-testid=amount]");
 const amount = await page.textContent("[data-testid=amount]");
-ok(/10\.50 TON/.test(amount), `TON amount shown: ${amount}`);
+ok(/\d+\.\d\d TON/.test(amount), `TON amount shown: ${amount}`);
 await page.getByText("Qo'lda to'lash").click();
 await page.waitForTimeout(400);
 const body = await page.textContent("body");

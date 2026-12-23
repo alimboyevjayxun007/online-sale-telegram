@@ -25,7 +25,7 @@ def money(v: Decimal) -> str:
 async def get_me(user: CurrentUser, session: Session) -> dict[str, object]:
     role = await UserService(session).role_of(user.id)
     rates = RateService(session, get_redis())
-    usd_uzs, ton_usd = await rates.usd_uzs(), await rates.ton_usd()
+    usd_uzs, ton_usd = await rates.usd_uzs(), await rates.last_ton_usd()
     s = get_settings()
     return {
         "id": user.id,
@@ -34,7 +34,7 @@ async def get_me(user: CurrentUser, session: Session) -> dict[str, object]:
         "language": user.language,
         "balance_usd": money(user.balance_usd),
         "balance_uzs": int(user.balance_usd * usd_uzs),
-        "balance_ton": money(user.balance_usd / ton_usd),
+        "balance_ton": money(user.balance_usd / ton_usd if ton_usd else Decimal(0)),
         "is_admin": role is not None,
         "role": role.value if role else None,
         "ref_link": f"https://t.me/{s.bot_username}?start=ref_{user.id}" if s.bot_username else None,

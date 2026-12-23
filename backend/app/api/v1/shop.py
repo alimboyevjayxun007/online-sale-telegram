@@ -155,21 +155,20 @@ async def create_order(
     svc = Services(session)
     await ensure_not_maintenance(svc, user.id)
     await rate_limit(user.id, "orders", 10)
-    res = await svc.checkout.create_order(
-        user,
-        CreateOrderRequest(
-            product_type=body.product_type,
-            payment_method=body.payment_method,
-            plan_id=body.plan_id,
-            stars_amount=body.stars_amount,
-            recipient_type=body.recipient.type,
-            recipient_username=body.recipient.username,
-            recipient_user_id=None,  # the Mini App cannot prove a user_id; username-based delivery is used
-            recipient_name=body.recipient.name,
-            promo_code=body.promo_code,
-            idempotency_key=idempotency_key,
-        ),
+    req = CreateOrderRequest(
+        product_type=body.product_type,
+        payment_method=body.payment_method,
+        plan_id=body.plan_id,
+        stars_amount=body.stars_amount,
+        recipient_type=body.recipient.type,
+        recipient_username=body.recipient.username,
+        recipient_user_id=None,  # the Mini App cannot prove a user_id; username-based delivery is used
+        recipient_name=body.recipient.name,
+        promo_code=body.promo_code,
+        idempotency_key=idempotency_key,
     )
+    await svc.check_recipient(user, req)
+    res = await svc.checkout.create_order(user, req)
     assert res.order is not None
     ins = res.instructions
     return {
@@ -271,9 +270,9 @@ async def stars_link(public_id: str, user: CurrentUser, session: Session) -> dic
 @router.get("/wallet")
 async def wallet(user: CurrentUser, session: Session) -> dict[str, Any]:
     svc = Services(session)
-    ton, uzs = await svc.rates.ton_usd(), await svc.rates.usd_uzs()
+    ton, uzs = await svc.rates.last_ton_usd(), await svc.rates.usd_uzs()
     return {"balance_usd": str(quantize(user.balance_usd)), "balance_uzs": int(user.balance_usd * uzs),
-            "balance_ton": str(quantize(user.balance_usd / ton, "0.01"))}  # fmt: skip
+            "balance_ton": str(quantize(user.balance_usd / ton if ton else Decimal(0), "0.01"))}  # fmt: skip
 
 
 @router.get("/wallet/transactions")

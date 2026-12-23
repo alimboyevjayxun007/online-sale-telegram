@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,12 +12,14 @@ from app.core.errors import Forbidden, NotFound, ValidationFailed
 from app.core.money import D, quantize
 from app.core.timeutil import now_utc
 from app.models import Admin, Channel, Expense, PremiumPlan, PromoCode, StarPackage, UnmatchedTonTx, User
-from app.providers.fulfillment.base import FulfillmentProvider
+from app.providers.fulfillment.base import FulfillmentProvider, ProviderPrices
 from app.services.audit_service import AuditService
 from app.services.balance_service import BalanceService
 from app.services.notification_service import NotificationService
 from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
+
+log = structlog.get_logger()
 
 
 class AdminService:
@@ -141,6 +144,7 @@ class AdminService:
                 prices = await provider.get_prices()
             except Exception:  # noqa: BLE001 - provider down, keep old prices
                 continue
+            changed += await self._apply_usd_prices(plans, prices)
             for months, cost in prices.premium_ton.items():
                 if months in plans:
                     plans[months].cost_ton, plans[months].cost_updated_at = cost, now_utc()
@@ -150,6 +154,31 @@ class AdminService:
                 changed += 1
             if changed:
                 break
+        return changed
+
+    async def _apply_usd_prices(self, plans: dict[int, PremiumPlan], prices: ProviderPrices) -> int:
+        """Fragment's live USD prices. They replace TON costs, which go stale whenever the coin price moves."""
+
+        def sane(new: Decimal, old: object) -> bool:
+            ok = new > 0 and (not old or new >= D(str(old)) / 2)
+            if not ok:  # looks like a parsing problem: selling at that price could lose money
+                log.warning("provider_price_ignored", new=str(new), old=str(old))
+            return ok
+
+        changed = 0
+        known = dict(await self.settings.get("pricing.fallback_cost_usd") or {})
+        for months, usd in prices.premium_usd.items():
+            if months in plans and sane(usd, known.get(str(months))):
+                known[str(months)] = str(usd)
+                plans[months].cost_ton, plans[months].cost_updated_at = None, now_utc()
+                changed += 1
+        if changed:
+            await self.settings.set("pricing.fallback_cost_usd", known)
+        star = prices.star_unit_usd
+        if star is not None and sane(star, await self.settings.get("pricing.fallback_star_cost_usd")):
+            await self.settings.set("pricing.fallback_star_cost_usd", str(star))
+            await self.settings.set("provider.star_unit_cost_ton", "")
+            changed += 1
         return changed
 
     # ----- promo / expenses / channels / unmatched -----

@@ -524,6 +524,7 @@ async def create_and_show_order(
         promo_code=flow.get("promo"),
     )
     try:
+        await svc.check_recipient(user, req)
         res = await svc.checkout.create_order(user, req)
     except AppError as exc:
         msg = t(lang, f"err_{exc.code}")
@@ -638,13 +639,13 @@ async def on_pay(
 
 # ======================= wallet =======================
 async def screen_wallet(ev: Message | CallbackQuery, svc: Services, user: User, lang: str) -> None:
-    ton_usd, usd_uzs = await svc.rates.ton_usd(), await svc.rates.usd_uzs()
+    ton_usd, usd_uzs = await svc.rates.last_ton_usd(), await svc.rates.usd_uzs()
     text = t(
         lang,
         "wallet",
         usd=usd(user.balance_usd),
         uzs=uzs(user.balance_usd * usd_uzs),
-        ton=ton(user.balance_usd / ton_usd),
+        ton=ton(user.balance_usd / ton_usd if ton_usd else Decimal(0)),
     )
     rows = [
         btn(t(lang, "b_topup"), Wal(a="topup"), style="success"),

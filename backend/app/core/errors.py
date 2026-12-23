@@ -88,6 +88,18 @@ class RecipientInvalid(AppError):
     code, http_status = "RECIPIENT_INVALID", 422
 
 
+class AlreadyPremium(RecipientInvalid):
+    """Fragment refuses to gift Premium to an account that already has it."""
+
+    code = "ALREADY_PREMIUM"
+
+
+class RateUnavailable(AppError):
+    """No fresh exchange rate — selling at a guessed price would lose money."""
+
+    code, http_status = "RATE_UNAVAILABLE", 503
+
+
 class ProviderUncertain(AppError):
     """Money may have been sent but the outcome is unknown — needs human review."""
 

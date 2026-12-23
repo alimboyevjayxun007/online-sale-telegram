@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import structlog
@@ -5,7 +6,9 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import RateUnavailable
 from app.core.money import D
+from app.core.timeutil import now_utc
 from app.models import ExchangeRate
 from app.providers.rates.sources import CbuRates, CoinGeckoRates, RateSource, TonApiRates
 
@@ -14,7 +17,8 @@ SOURCES: dict[str, list[RateSource]] = {
     "TON_USD": [TonApiRates(), CoinGeckoRates()],
     "USD_UZS": [CbuRates()],
 }
-FALLBACK = {"TON_USD": Decimal("3"), "USD_UZS": Decimal("12800")}
+USD_UZS_FALLBACK = Decimal("12050")  # display only: no payment is ever taken in so'm
+MAX_AGE = timedelta(hours=1)
 
 
 class RateService:
@@ -22,24 +26,29 @@ class RateService:
         self.session = session
         self.redis = redis
 
-    async def _get(self, pair: str) -> Decimal:
+    async def _get(self, pair: str, max_age: timedelta | None = None) -> Decimal | None:
         if self.redis is not None:
             cached = await self.redis.get(f"rate:{pair}")
             if cached:
                 return D(cached)
-        row = await self.session.scalar(
-            select(ExchangeRate).where(ExchangeRate.pair == pair).order_by(ExchangeRate.fetched_at.desc()).limit(1)
-        )
-        if row is not None:
-            return row.rate
-        log.warning("rate_fallback_used", pair=pair)
-        return FALLBACK[pair]
+        q = select(ExchangeRate.rate).where(ExchangeRate.pair == pair)
+        if max_age is not None:
+            q = q.where(ExchangeRate.fetched_at >= now_utc() - max_age)
+        return await self.session.scalar(q.order_by(ExchangeRate.fetched_at.desc()).limit(1))
 
     async def ton_usd(self) -> Decimal:
-        return await self._get("TON_USD")
+        """Fresh rate for pricing. Refuses to guess: a wrong rate means every sale loses money."""
+        rate = await self._get("TON_USD", MAX_AGE)
+        if rate is None:
+            raise RateUnavailable("no fresh TON/USD rate")
+        return rate
+
+    async def last_ton_usd(self) -> Decimal:
+        """Last known rate of any age (0 if there never was one) — for bookkeeping and display only."""
+        return await self._get("TON_USD") or Decimal(0)
 
     async def usd_uzs(self) -> Decimal:
-        return await self._get("USD_UZS")
+        return await self._get("USD_UZS") or USD_UZS_FALLBACK
 
     async def set_rate(self, pair: str, rate: Decimal, source: str) -> None:
         self.session.add(ExchangeRate(pair=pair, rate=rate, source=source))

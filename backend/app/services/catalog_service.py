@@ -3,7 +3,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError
+from app.core.errors import AppError, RateUnavailable
 from app.core.money import quantize
 from app.models import PremiumPlan, StarPackage
 from app.services.pricing_service import PricingService, Quote
@@ -69,22 +69,25 @@ class CatalogService:
                 .order_by(StarPackage.sort_order, StarPackage.amount)
             )
         ).all()
-        return [
-            {
-                "id": p.id,
-                "amount": p.amount,
-                "popular": p.is_popular,
-                **quote_dict(await self.pricing.quote_stars(p.amount)),
-            }
-            for p in pkgs
-        ]
+        try:
+            return [
+                {
+                    "id": p.id,
+                    "amount": p.amount,
+                    "popular": p.is_popular,
+                    **quote_dict(await self.pricing.quote_stars(p.amount)),
+                }
+                for p in pkgs
+            ]
+        except RateUnavailable:
+            return []  # nothing can be priced right now
 
     async def catalog(self) -> dict[str, Any]:
         return {
             "plans": await self.plans(),
             "star_packages": await self.star_packages(),
             "methods": await self.methods(),
-            "rates": {"ton_usd": str(await self.rates.ton_usd()), "usd_uzs": str(await self.rates.usd_uzs())},
+            "rates": {"ton_usd": str(await self.rates.last_ton_usd()), "usd_uzs": str(await self.rates.usd_uzs())},
             "stars_max": int(await self.settings.get("pricing.stars.max_amount")),
             "support_username": str(await self.settings.get("bot.support_username") or ""),
         }

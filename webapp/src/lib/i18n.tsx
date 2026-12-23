@@ -36,7 +36,7 @@ const uz: Dict = {
   terms_body: "Xizmat Telegram Premium va Stars sovg'a qilish orqali ishlaydi. To'lov tasdiqlangach buyurtma avtomatik bajariladi. Bajarib bo'lmasa — pul qaytariladi. Noto'g'ri username uchun mas'uliyat xaridorda.",
   retry: "Qayta urinish", error_generic: "Xatolik yuz berdi", reopen: "Ilovani Telegram'dan qayta oching", loading: "Yuklanmoqda…", back: "Orqaga", close: "Yopish",
   maintenance: "Texnik ishlar olib borilmoqda", err_INSUFFICIENT_BALANCE: "Balans yetarli emas", err_METHOD_DISABLED: "Bu usul hozir o'chirilgan",
-  err_RATE_LIMITED: "Juda ko'p urinish, biroz kuting", err_PLAN_UNAVAILABLE: "Tarif mavjud emas", err_MAINTENANCE: "Texnik ishlar olib borilmoqda",
+  err_RATE_LIMITED: "Juda ko'p urinish, biroz kuting", err_RATE_UNAVAILABLE: "Kurs vaqtincha olinmayapti. Birozdan keyin urinib ko'ring", err_ALREADY_PREMIUM: "Bu akkauntda Premium allaqachon bor", err_RECIPIENT_INVALID: "Bunday foydalanuvchi topilmadi", err_PLAN_UNAVAILABLE: "Tarif mavjud emas", err_MAINTENANCE: "Texnik ishlar olib borilmoqda",
   err_INIT_DATA_EXPIRED: "Seans tugadi. Ilovani qayta oching", err_INIT_DATA_INVALID: "Ilovani Telegram ichidan oching",
   pay_cancelled: "To'lov bekor qilindi", stars_paid: "To'lov qabul qilindi", wallet_connected: "Hamyon ulandi",
 };
@@ -65,7 +65,7 @@ const ru: Dict = {
   faq3q: "Есть Premium на 1 месяц?", faq3a: "Telegram пока позволяет дарить только на 3, 6 и 12 месяцев.", faq4q: "Вернут ли деньги?", faq4a: "Если заказ не выполнен, деньги возвращаются автоматически.",
   terms_body: "Сервис работает через подарок Telegram Premium и Stars. После подтверждения оплаты заказ выполняется автоматически. Если выполнить нельзя — деньги возвращаются. За неверный username отвечает покупатель.",
   retry: "Повторить", error_generic: "Произошла ошибка", reopen: "Откройте приложение заново из Telegram", loading: "Загрузка…", back: "Назад", close: "Закрыть",
-  maintenance: "Ведутся технические работы", err_INSUFFICIENT_BALANCE: "Недостаточно средств", err_METHOD_DISABLED: "Этот способ сейчас отключён", err_RATE_LIMITED: "Слишком много попыток",
+  maintenance: "Ведутся технические работы", err_INSUFFICIENT_BALANCE: "Недостаточно средств", err_METHOD_DISABLED: "Этот способ сейчас отключён", err_RATE_LIMITED: "Слишком много попыток", err_RATE_UNAVAILABLE: "Курс временно недоступен. Попробуйте чуть позже", err_ALREADY_PREMIUM: "У этого аккаунта уже есть Premium", err_RECIPIENT_INVALID: "Пользователь не найден",
   err_PLAN_UNAVAILABLE: "Тариф недоступен", err_MAINTENANCE: "Ведутся технические работы", err_INIT_DATA_EXPIRED: "Сессия истекла. Откройте приложение заново", err_INIT_DATA_INVALID: "Откройте приложение из Telegram",
   pay_cancelled: "Оплата отменена", stars_paid: "Платёж принят", wallet_connected: "Кошелёк подключён",
 };
@@ -91,7 +91,7 @@ const en: Dict = {
   faq3q: "Is there 1-month Premium?", faq3a: "Telegram currently only allows gifting 3, 6 or 12 months.", faq4q: "Will I get a refund?", faq4a: "If the order fails, the money is returned automatically.",
   terms_body: "The service works by gifting Telegram Premium and Stars. Once payment is confirmed the order is completed automatically. If it cannot be fulfilled, the money is refunded. The buyer is responsible for a wrong username.",
   retry: "Retry", error_generic: "Something went wrong", reopen: "Please reopen the app from Telegram", loading: "Loading…", back: "Back", close: "Close",
-  maintenance: "Maintenance in progress", err_INSUFFICIENT_BALANCE: "Insufficient balance", err_METHOD_DISABLED: "This method is currently disabled", err_RATE_LIMITED: "Too many attempts",
+  maintenance: "Maintenance in progress", err_INSUFFICIENT_BALANCE: "Insufficient balance", err_METHOD_DISABLED: "This method is currently disabled", err_RATE_LIMITED: "Too many attempts", err_RATE_UNAVAILABLE: "The exchange rate is temporarily unavailable. Try again later", err_ALREADY_PREMIUM: "This account already has Premium", err_RECIPIENT_INVALID: "User not found",
   err_PLAN_UNAVAILABLE: "Plan unavailable", err_MAINTENANCE: "Maintenance in progress", err_INIT_DATA_EXPIRED: "Session expired. Reopen the app", err_INIT_DATA_INVALID: "Open the app from Telegram",
   pay_cancelled: "Payment cancelled", stars_paid: "Payment accepted", wallet_connected: "Wallet connected",
 };
